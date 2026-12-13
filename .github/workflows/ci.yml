@@ -1,0 +1,346 @@
+# ci-web: v1.0. The CI workflow of a web project (a GUI split from its core
+# project; handbook software/conventions/gui-projects.md). Copy to
+# .github/workflows/ci.yml in place of ci.yml, with build/web.mk and the
+# toolchain image files (software/templates/web/README.md). code-review.yml
+# reads it as CI_FILE, with GATE_JOB `ci-gate`.
+#
+# Every job runs on a GitHub-hosted runner, and every project command runs
+# in the toolchain image (scripts/in-toolchain-image.sh), with no network
+# except `deps` (the npm registry) and `e2e` (the Playwright browsers).
+#
+#   toolchain  resolves main's published toolchain image for this content
+#              hash, or builds it once and hands it to the run's jobs
+#   deps       `make deps`: the pins agree with package.json, `npm ci`;
+#              node_modules goes to the other jobs as an artifact
+#   lint, typecheck, unit (`make test`), build   offline, in the image
+#   e2e        `make e2e` against the core server release pinned in
+#              scripts/core-pins.sh. Its one skip: CORE_SERVER_VERSION is
+#              `none`, "the core project publishes no server release"
+#   ci-gate    CI Gate, the one required check: every job above succeeded
+#
+# CUSTOMIZE: the timeout-minutes values, ceil(1.5 x the job's p95).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  toolchain:
+    name: Toolchain image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30       # CUSTOMIZE
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      ref: ${{ steps.resolve.outputs.ref }}
+      artifact: ${{ steps.save.outputs.artifact }}
+      id: ${{ steps.save.outputs.id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Resolve main's published toolchain image
+        id: resolve
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ref=$(scripts/ci-image-cache.sh resolve toolchain); then
+            echo "ref=$ref" >> "$GITHUB_OUTPUT"
+            echo "toolchain image: $ref"
+          else
+            echo "::notice title=toolchain-image::no published toolchain image for this content hash; this job builds it once for the run"
+          fi
+
+      - name: Build the toolchain image once
+        if: ${{ steps.resolve.outputs.ref == '' }}
+        run: make docker-build-toolchain
+
+      - name: Hand the toolchain image to the run's jobs
+        id: save
+        if: ${{ steps.resolve.outputs.ref == '' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/handoff-toolchain"
+          id=$(scripts/ci-image-cache.sh save toolchain "$RUNNER_TEMP/handoff-toolchain/toolchain.tar")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "artifact=toolchain-image-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: ${{ steps.resolve.outputs.ref == '' }}
+        with:
+          name: ${{ steps.save.outputs.artifact }}
+          path: ${{ runner.temp }}/handoff-toolchain/toolchain.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  deps:
+    name: Dependencies
+    needs: [toolchain]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20       # CUSTOMIZE
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: ${{ needs.toolchain.outputs.artifact != '' }}
+        with:
+          name: ${{ needs.toolchain.outputs.artifact }}
+          path: ${{ runner.temp }}/handoff-toolchain
+      - name: Load the toolchain image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REF: ${{ needs.toolchain.outputs.ref }}
+          IMAGE_TAR: ${{ needs.toolchain.outputs.artifact != '' && format('{0}/handoff-toolchain/toolchain.tar', runner.temp) || '' }}
+          IMAGE_ID: ${{ needs.toolchain.outputs.id }}
+        run: |
+          if [ -n "$IMAGE_TAR" ]; then scripts/ci-image-cache.sh pull toolchain
+          else scripts/ci-image-cache.sh pull toolchain || make docker-build-toolchain; fi
+      - name: make deps (the npm registry, the only network)
+        env:
+          IN_IMAGE_NETWORK: bridge
+        run: scripts/in-toolchain-image.sh "$(make -s toolchain-image)" make -s deps-tar > "$RUNNER_TEMP/node_modules.tar"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: node-modules-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/node_modules.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  lint:
+    name: lint
+    needs: [toolchain, deps]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20       # CUSTOMIZE
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: ${{ needs.toolchain.outputs.artifact != '' }}
+        with:
+          name: ${{ needs.toolchain.outputs.artifact }}
+          path: ${{ runner.temp }}/handoff-toolchain
+      - name: Load the toolchain image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REF: ${{ needs.toolchain.outputs.ref }}
+          IMAGE_TAR: ${{ needs.toolchain.outputs.artifact != '' && format('{0}/handoff-toolchain/toolchain.tar', runner.temp) || '' }}
+          IMAGE_ID: ${{ needs.toolchain.outputs.id }}
+        run: |
+          if [ -n "$IMAGE_TAR" ]; then scripts/ci-image-cache.sh pull toolchain
+          else scripts/ci-image-cache.sh pull toolchain || make docker-build-toolchain; fi
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: node-modules-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: make lint (no network)
+        run: |
+          tar -xf "$RUNNER_TEMP/node_modules.tar"
+          scripts/in-toolchain-image.sh "$(make -s toolchain-image)" make lint
+
+  typecheck:
+    name: typecheck
+    needs: [toolchain, deps]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20       # CUSTOMIZE
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: ${{ needs.toolchain.outputs.artifact != '' }}
+        with:
+          name: ${{ needs.toolchain.outputs.artifact }}
+          path: ${{ runner.temp }}/handoff-toolchain
+      - name: Load the toolchain image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REF: ${{ needs.toolchain.outputs.ref }}
+          IMAGE_TAR: ${{ needs.toolchain.outputs.artifact != '' && format('{0}/handoff-toolchain/toolchain.tar', runner.temp) || '' }}
+          IMAGE_ID: ${{ needs.toolchain.outputs.id }}
+        run: |
+          if [ -n "$IMAGE_TAR" ]; then scripts/ci-image-cache.sh pull toolchain
+          else scripts/ci-image-cache.sh pull toolchain || make docker-build-toolchain; fi
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: node-modules-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: make typecheck (no network)
+        run: |
+          tar -xf "$RUNNER_TEMP/node_modules.tar"
+          scripts/in-toolchain-image.sh "$(make -s toolchain-image)" make typecheck
+
+  unit:
+    name: unit
+    needs: [toolchain, deps]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20       # CUSTOMIZE
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: ${{ needs.toolchain.outputs.artifact != '' }}
+        with:
+          name: ${{ needs.toolchain.outputs.artifact }}
+          path: ${{ runner.temp }}/handoff-toolchain
+      - name: Load the toolchain image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REF: ${{ needs.toolchain.outputs.ref }}
+          IMAGE_TAR: ${{ needs.toolchain.outputs.artifact != '' && format('{0}/handoff-toolchain/toolchain.tar', runner.temp) || '' }}
+          IMAGE_ID: ${{ needs.toolchain.outputs.id }}
+        run: |
+          if [ -n "$IMAGE_TAR" ]; then scripts/ci-image-cache.sh pull toolchain
+          else scripts/ci-image-cache.sh pull toolchain || make docker-build-toolchain; fi
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: node-modules-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: make test (no network)
+        run: |
+          tar -xf "$RUNNER_TEMP/node_modules.tar"
+          scripts/in-toolchain-image.sh "$(make -s toolchain-image)" make test
+
+  build:
+    name: build
+    needs: [toolchain, deps]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20       # CUSTOMIZE
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: ${{ needs.toolchain.outputs.artifact != '' }}
+        with:
+          name: ${{ needs.toolchain.outputs.artifact }}
+          path: ${{ runner.temp }}/handoff-toolchain
+      - name: Load the toolchain image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REF: ${{ needs.toolchain.outputs.ref }}
+          IMAGE_TAR: ${{ needs.toolchain.outputs.artifact != '' && format('{0}/handoff-toolchain/toolchain.tar', runner.temp) || '' }}
+          IMAGE_ID: ${{ needs.toolchain.outputs.id }}
+        run: |
+          if [ -n "$IMAGE_TAR" ]; then scripts/ci-image-cache.sh pull toolchain
+          else scripts/ci-image-cache.sh pull toolchain || make docker-build-toolchain; fi
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: node-modules-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: make build (no network)
+        run: |
+          tar -xf "$RUNNER_TEMP/node_modules.tar"
+          scripts/in-toolchain-image.sh "$(make -s toolchain-image)" make build
+
+  e2e:
+    name: e2e
+    needs: [toolchain, deps]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30       # CUSTOMIZE
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      # The one skip: the core project publishes no server release yet.
+      - name: The core server release
+        id: core
+        run: |
+          . scripts/core-pins.sh
+          if [ "$CORE_SERVER_VERSION" = none ]; then
+            echo "::notice title=e2e skipped::the core project publishes no server release"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ $CORE_SERVER_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::CORE_SERVER_VERSION '$CORE_SERVER_VERSION' is neither none nor a version"; exit 1; }
+          [[ $CORE_SERVER_SHA256_X64 =~ ^[0-9a-f]{64}$ ]] || { echo "::error::CORE_SERVER_SHA256_X64 is not a SHA-256"; exit 1; }
+          core=${CORE_REPO#*/}
+          f="$core-server-$CORE_SERVER_VERSION-linux-amd64.tar.gz"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/$f" \
+            "https://github.com/$CORE_REPO/releases/download/v$CORE_SERVER_VERSION/$f"
+          echo "$CORE_SERVER_SHA256_X64  $RUNNER_TEMP/$f" | sha256sum -c -
+          mkdir -p .core/server
+          tar -xzf "$RUNNER_TEMP/$f" -C .core/server --no-same-owner
+          rm -f "$RUNNER_TEMP/$f"
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: ${{ steps.core.outputs.run == 'true' && needs.toolchain.outputs.artifact != '' }}
+        with:
+          name: ${{ needs.toolchain.outputs.artifact }}
+          path: ${{ runner.temp }}/handoff-toolchain
+      - name: Load the toolchain image
+        if: ${{ steps.core.outputs.run == 'true' }}
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REF: ${{ needs.toolchain.outputs.ref }}
+          IMAGE_TAR: ${{ needs.toolchain.outputs.artifact != '' && format('{0}/handoff-toolchain/toolchain.tar', runner.temp) || '' }}
+          IMAGE_ID: ${{ needs.toolchain.outputs.id }}
+        run: |
+          if [ -n "$IMAGE_TAR" ]; then scripts/ci-image-cache.sh pull toolchain
+          else scripts/ci-image-cache.sh pull toolchain || make docker-build-toolchain; fi
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: ${{ steps.core.outputs.run == 'true' }}
+        with:
+          name: node-modules-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+      - name: make e2e (the Playwright browser download, the only network)
+        if: ${{ steps.core.outputs.run == 'true' }}
+        env:
+          IN_IMAGE_NETWORK: bridge
+        run: |
+          tar -xf "$RUNNER_TEMP/node_modules.tar"
+          scripts/in-toolchain-image.sh "$(make -s toolchain-image)" make e2e
+
+  ci-gate:
+    name: CI Gate
+    needs: [toolchain, deps, lint, typecheck, unit, build, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          bad=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          if [ -n "$bad" ]; then
+            echo "::error::CI Gate: not every job succeeded"
+            printf '%s\n' "$bad"
+            exit 1
+          fi
+          echo "CI Gate: every job succeeded"
