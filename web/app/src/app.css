@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 /* Scan the shared login package's components so their daisyUI utility
- * classes survive Tailwind's content purge. The path resolves through the
- * file: dependency to sdk/ts/svelte-auth/src. */
-@source "../../sdk/ts/svelte-auth/src/**/*.svelte";
+ * classes survive Tailwind's content purge. The path is the installed
+ * @go-xkms/svelte-auth package in web/app/node_modules. */
+@source "../node_modules/@go-xkms/svelte-auth/**/*.svelte";
 
 @plugin "daisyui" {
   themes: xkms-light --default, xkms-dark --prefersdark;

@@ -346,6 +346,10 @@ github.com/jeremyhahn/go-tpm v0.0.0-20261108040111-edb18e51d83f h1:WurSKYWHVDIHP
 github.com/jeremyhahn/go-tpm v0.0.0-20261108040111-edb18e51d83f/go.mod h1:9tkuoXrRnWRb2b6ce36+5HFVBI8MoVLpWAqx5AcR6y0=
 github.com/jeremyhahn/go-truststrap v0.7.1-alpha h1:3yuOg1WBLwKT6HOqTxEn5OUJbGcQ68rszD7XgIyaays=
 github.com/jeremyhahn/go-truststrap v0.7.1-alpha/go.mod h1:UQAVYMRw30DA4GbRNmbgN/Lk4UpKIYfgcbOoJPwbSEE=
+github.com/jeremyhahn/go-xkms v0.67.0-alpha h1:orwHELjIzXP1grEFpeZ4qz366kh+rbSBdqB9qf4/knA=
+github.com/jeremyhahn/go-xkms v0.67.0-alpha/go.mod h1:OKiCexLg6LB7GAX4t/qsuiQ6+JL1iLwn9HryTSMa1bA=
+github.com/jeremyhahn/go-xkms/sdk/go v0.67.0-alpha h1:7HTj+l8SLZkQ2lesYWKLTPjEnwWKgm9aF/nYTKDOt1Q=
+github.com/jeremyhahn/go-xkms/sdk/go v0.67.0-alpha/go.mod h1:XCfwR3hAtVdcZyegWBLcchQAt0qZwInwyO7rj6gW9ik=
 github.com/jeroenrinzema/psql-wire v0.20.0 h1:7pW5lAaU/FaOVq+BxI3cZRTtXDsVYPrhDAiwKsXYvfQ=
 github.com/jeroenrinzema/psql-wire v0.20.0/go.mod h1:i7+aXJyIrgcXmbTkij68LdFs03w2f9kt18HIUo+eXmY=
 github.com/jmespath/go-jmespath v0.4.0 h1:BEgLn5cpjn8UN1mAw4NjwDrS35OdebyEtFe+9YPoQUg=
