@@ -1,0 +1,20 @@
+# Dependencies.
+node_modules/
+
+# Build output (make build, make dist, the desktop targets).
+/bin/
+/web/dist/
+/web/app/dist/
+/web/desktop/frontend/dist/
+/build/*.tar.gz
+/build/*.tar.gz.sha256
+
+# The core server release CI unpacks for make e2e.
+/.core/
+
+# Test output.
+/web/app/coverage/
+/web/app/test-results/
+/web/app/playwright-report/
+/test/integration/web/test-results/
+/test/integration/web/playwright-report/
