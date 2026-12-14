@@ -1,0 +1,7 @@
+{
+  "package": "tar",
+  "path": "opt/node/lib/node_modules/npm/node_modules/tar",
+  "reason": "npm bundles its own copy of tar inside the Node.js distribution; the image cannot update it without patching npm, and every npm release on the registry still declares a tar range that starts below the fixed versions. This is a stop gap until npm ships the fix (owner ruling); it covers only npm's bundled tar in the web toolchain image, and every other finding still refuses the push.",
+  "watch": "the tar dependency of the npm package: the exception expires when an npm release declares a tar range whose lowest version carries a fix (tar 7.5.24 or 8.0.2 and later, by finding); then the Node.js pin moves to a release that bundles that npm, and this file is deleted",
+  "registry": "https://registry.npmjs.org/npm"
+}

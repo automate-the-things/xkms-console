@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# web-toolchain-dockerfile: v1.1. Copy to build/docker/devcontainer/Dockerfile
+# web-toolchain-dockerfile: v1.1.2. Copy to build/docker/devcontainer/Dockerfile
 # in a web project (handbook software/conventions/gui-projects.md §2). Keep it
 # verbatim: every version is in scripts/tool-pins.sh.
 #
@@ -11,7 +11,12 @@
 # stage: its e2e tests run in `toolchain` against the core project's server
 # release.
 #
-# BASE_IMAGE is the pin file's digest reference; build/web.mk passes it. No
+# BASE_IMAGE is the pin file's digest reference; build/web.mk passes it. The
+# `base` stage applies the Ubuntu archive's updates over it (`apt-get
+# upgrade`), so a fix the archive publishes reaches the image at its next
+# build without waiting for the tag to be republished; the toolchain-image
+# trivy gate refuses an image that still carries a fixed HIGH or CRITICAL
+# vulnerability. No
 # ARG or ENV carries a proxy or registry address: the apt proxy and the npm
 # registry reach the build only as the BuildKit secrets apt_proxy and
 # npm_registry (devcontainer.md §4).
@@ -58,6 +63,7 @@ RUN --mount=type=secret,id=apt_proxy \
     p="$(cat /run/secrets/apt_proxy 2>/dev/null || :)"; \
     if [ -n "$p" ]; then printf 'Acquire::http::Proxy "%s";\n' "$p" > /etc/apt/apt.conf.d/99proxy; fi; \
     apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends; \
     apt-get install -y --no-install-recommends libatomic1; \
     rm -f /etc/apt/apt.conf.d/99proxy; \
     rm -rf /var/lib/apt/lists/*; \
