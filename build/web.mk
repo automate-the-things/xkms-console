@@ -1,4 +1,4 @@
-# web-make: v1.1. Copy VERBATIM to build/web.mk in a web project (handbook
+# web-make: v1.1.1. Copy VERBATIM to build/web.mk in a web project (handbook
 # software/conventions/gui-projects.md §2). The project's Makefile sets the
 # variables below, then `include build/web.mk`, and defines none of the
 # targets below itself.
@@ -127,19 +127,25 @@ docker-build-toolchain:
 # unit's package.json: engines.node is the Node pin, packageManager is
 # npm@<pin>, and @playwright/test, when present, is exactly the Playwright
 # pin. Every message goes to stderr.
+#
+# PIN_CHECK_JS is the per-unit check, `node -e` with the unit directory as
+# its argument. It is one line of JavaScript: make hands a backslash-newline
+# inside a quoted recipe string to the shell, and the shell to node, as is.
+# It holds no single quote and no dollar sign.
+PIN_CHECK_JS := const f = process.argv[1] + "/package.json", p = require(require("path").resolve(f)), e = process.env, bad = [];
+PIN_CHECK_JS += if ((p.engines || {}).node !== e.NODE_VERSION) bad.push("engines.node is not " + e.NODE_VERSION);
+PIN_CHECK_JS += if (p.packageManager !== "npm@" + e.NPM_VERSION) bad.push("packageManager is not npm@" + e.NPM_VERSION);
+PIN_CHECK_JS += const pw = Object.assign({}, p.dependencies, p.devDependencies)["@playwright/test"];
+PIN_CHECK_JS += if (pw !== undefined && pw !== e.PLAYWRIGHT_VERSION) bad.push("@playwright/test is not " + e.PLAYWRIGHT_VERSION);
+PIN_CHECK_JS += if (bad.length) { console.error(f + ": " + bad.join("; ")); process.exit(1); }
+
 deps: web-check
 	@. ./scripts/tool-pins.sh; \
 	[ "$$(node --version)" = "v$$NODE_VERSION" ] || { echo "node $$(node --version) is not the pin v$$NODE_VERSION: run in the toolchain image" >&2; exit 1; }; \
 	[ "$$(npm --version)" = "$$NPM_VERSION" ] || { echo "npm $$(npm --version) is not the pin $$NPM_VERSION" >&2; exit 1; }; \
 	$(foreach n,$(SKIPPED),echo "skip $(n): $(WEB_SKIP_REASON.$(WEB_SKIP.$(n)))" >&2;) \
 	for d in $(ALL_DIRS); do \
-	  node -e ' \
-	    const f = process.argv[1] + "/package.json", p = require(require("path").resolve(f)), e = process.env, bad = []; \
-	    if ((p.engines || {}).node !== e.NODE_VERSION) bad.push("engines.node is not " + e.NODE_VERSION); \
-	    if (p.packageManager !== "npm@" + e.NPM_VERSION) bad.push("packageManager is not npm@" + e.NPM_VERSION); \
-	    const pw = Object.assign({}, p.dependencies, p.devDependencies)["@playwright/test"]; \
-	    if (pw !== undefined && pw !== e.PLAYWRIGHT_VERSION) bad.push("@playwright/test is not " + e.PLAYWRIGHT_VERSION); \
-	    if (bad.length) { console.error(f + ": " + bad.join("; ")); process.exit(1); }' "$$d" || exit 1; \
+	  node -e '$(PIN_CHECK_JS)' "$$d" || exit 1; \
 	  ( cd "$$d" && npm ci --no-audit ) >&2 || exit 1; \
 	done
 
