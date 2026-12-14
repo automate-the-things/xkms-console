@@ -16,4 +16,4 @@ Imported from go-xkms at commit `d4c3409e206559d40bcf8d9ff43b3d76e4950db2`. The 
 
 ## Status
 
-Alpha. It does not yet build or test from this repository alone.
+Alpha. It builds and unit-tests from this repository alone: `make deps lint typecheck build test` (see `CLAUDE.md`, Build and test). The end-to-end tier against a running xkmsd is not wired yet.

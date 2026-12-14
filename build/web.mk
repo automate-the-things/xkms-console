@@ -127,19 +127,26 @@ docker-build-toolchain:
 # unit's package.json: engines.node is the Node pin, packageManager is
 # npm@<pin>, and @playwright/test, when present, is exactly the Playwright
 # pin. Every message goes to stderr.
+# The pin check `deps` runs on each unit. It lives in an exported variable: a
+# backslash-newline inside a quoted recipe string reaches the shell, and the
+# JavaScript, verbatim, which makes it a syntax error.
+define WEB_PIN_CHECK_JS
+const f = process.argv[1] + "/package.json", p = require(require("path").resolve(f)), e = process.env, bad = [];
+if ((p.engines || {}).node !== e.NODE_VERSION) bad.push("engines.node is not " + e.NODE_VERSION);
+if (p.packageManager !== "npm@" + e.NPM_VERSION) bad.push("packageManager is not npm@" + e.NPM_VERSION);
+const pw = Object.assign({}, p.dependencies, p.devDependencies)["@playwright/test"];
+if (pw !== undefined && pw !== e.PLAYWRIGHT_VERSION) bad.push("@playwright/test is not " + e.PLAYWRIGHT_VERSION);
+if (bad.length) { console.error(f + ": " + bad.join("; ")); process.exit(1); }
+endef
+export WEB_PIN_CHECK_JS
+
 deps: web-check
 	@. ./scripts/tool-pins.sh; \
 	[ "$$(node --version)" = "v$$NODE_VERSION" ] || { echo "node $$(node --version) is not the pin v$$NODE_VERSION: run in the toolchain image" >&2; exit 1; }; \
 	[ "$$(npm --version)" = "$$NPM_VERSION" ] || { echo "npm $$(npm --version) is not the pin $$NPM_VERSION" >&2; exit 1; }; \
 	$(foreach n,$(SKIPPED),echo "skip $(n): $(WEB_SKIP_REASON.$(WEB_SKIP.$(n)))" >&2;) \
 	for d in $(ALL_DIRS); do \
-	  node -e ' \
-	    const f = process.argv[1] + "/package.json", p = require(require("path").resolve(f)), e = process.env, bad = []; \
-	    if ((p.engines || {}).node !== e.NODE_VERSION) bad.push("engines.node is not " + e.NODE_VERSION); \
-	    if (p.packageManager !== "npm@" + e.NPM_VERSION) bad.push("packageManager is not npm@" + e.NPM_VERSION); \
-	    const pw = Object.assign({}, p.dependencies, p.devDependencies)["@playwright/test"]; \
-	    if (pw !== undefined && pw !== e.PLAYWRIGHT_VERSION) bad.push("@playwright/test is not " + e.PLAYWRIGHT_VERSION); \
-	    if (bad.length) { console.error(f + ": " + bad.join("; ")); process.exit(1); }' "$$d" || exit 1; \
+	  node -e "$$WEB_PIN_CHECK_JS" "$$d" || exit 1; \
 	  ( cd "$$d" && npm ci --no-audit ) >&2 || exit 1; \
 	done
 
