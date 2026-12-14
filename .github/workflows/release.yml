@@ -1,14 +1,15 @@
-# release-web: v1.0. The release workflow of a web project (handbook
-# software/conventions/gui-projects.md §4). Copy to
+# release-web: v1.1. The release workflow of a web project (handbook
+# software/conventions/gui-projects.md §5). Copy to
 # .github/workflows/release.yml beside ci-web.yml (as ci.yml) and
 # build/web.mk.
 #
 # On a pushed tag v<version> whose commit is on main, it builds the release
-# in the toolchain image and publishes the GitHub release v<version> with two
-# assets: <name>-<version>.tar.gz, the build output under one top directory,
-# and <name>-<version>.tar.gz.sha256. <name> is WEB_NAME, the repository
-# name. The job's GITHUB_TOKEN (contents: write on this job only) is the only
-# credential.
+# in the toolchain image and publishes the GitHub release v<version> with
+# two assets per GUI unit that is not skipped (WEB_UNITS, build/web.mk):
+# <name>-<version>.tar.gz, the unit's build output under one top directory,
+# and <name>-<version>.tar.gz.sha256. A single-unit repository's <name> is
+# WEB_NAME, the repository name. The job's GITHUB_TOKEN (contents: write on
+# this job only) is the only credential.
 #
 # CUSTOMIZE: timeout-minutes, ceil(1.5 x a release run's p95).
 name: Release
@@ -68,15 +69,22 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release"
           scripts/in-toolchain-image.sh "$(make -s toolchain-image)" make -s dist-tar "VERSION=$VERSION" \
             | tar -xf - -C "$RUNNER_TEMP/release"
+          make -s web-assets "VERSION=$VERSION" > "$RUNNER_TEMP/assets"
           cd "$RUNNER_TEMP/release"
-          name=$(make -s -C "$GITHUB_WORKSPACE" web-name)
-          f="$name-$VERSION.tar.gz"
-          [ -s "$f" ] && [ -s "$f.sha256" ] || { echo "::error::make dist-tar wrote no $f and $f.sha256"; exit 1; }
-          sha256sum -c "$f.sha256"
-          echo "ASSET=$RUNNER_TEMP/release/$f" >> "$GITHUB_ENV"
+          if ! diff <(sort "$RUNNER_TEMP/assets") <(find . -mindepth 1 -maxdepth 1 -printf '%P\n' | sort); then
+            echo "::error::make dist-tar wrote other files than make web-assets names"; exit 1
+          fi
+          while IFS= read -r f; do
+            case "$f" in
+              *.sha256) sha256sum -c "$f" ;;
+              *) [ -s "$f" ] || { echo "::error::$f is empty"; exit 1; } ;;
+            esac
+          done < "$RUNNER_TEMP/assets"
 
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --verify-tag --title "$TAG" --notes "$TAG" "$ASSET" "$ASSET.sha256"
+        run: |
+          mapfile -t assets < <(sed "s|^|$RUNNER_TEMP/release/|" "$RUNNER_TEMP/assets")
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes "$TAG" "${assets[@]}"

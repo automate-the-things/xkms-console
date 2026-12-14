@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# web-toolchain-dockerfile: v1.0. Copy to build/docker/devcontainer/Dockerfile
+# web-toolchain-dockerfile: v1.1. Copy to build/docker/devcontainer/Dockerfile
 # in a web project (handbook software/conventions/gui-projects.md §2). Keep it
 # verbatim: every version is in scripts/tool-pins.sh.
 #
@@ -24,7 +24,7 @@ RUN --mount=type=secret,id=apt_proxy \
     p="$(cat /run/secrets/apt_proxy 2>/dev/null || :)"; \
     if [ -n "$p" ]; then printf 'Acquire::http::Proxy "%s";\n' "$p" > /etc/apt/apt.conf.d/99proxy; fi; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl xz-utils; \
+    apt-get install -y --no-install-recommends ca-certificates curl libatomic1 xz-utils; \
     rm -f /etc/apt/apt.conf.d/99proxy; \
     rm -rf /var/lib/apt/lists/*
 COPY scripts/tool-pins.sh scripts/install-trivy.sh /pins/scripts/
@@ -46,12 +46,22 @@ RUN set -eu; \
     [ "$(/opt/node/bin/node /opt/node/lib/node_modules/npm/bin/npm-cli.js --version)" = "${NPM_VERSION}" ]; \
     sh /pins/scripts/install-trivy.sh /opt/trivy
 
+# Node's linux builds load libatomic.so.1, which the base image lacks: every
+# stage that runs node installs libatomic1 first.
 FROM ${BASE_IMAGE} AS base
 COPY --from=fetch /opt/node /opt/node
 ENV PATH=/opt/node/bin:$PATH \
     NPM_CONFIG_UPDATE_NOTIFIER=false \
     NPM_CONFIG_FUND=false
-RUN set -eu; \
+RUN --mount=type=secret,id=apt_proxy \
+    set -eu; \
+    p="$(cat /run/secrets/apt_proxy 2>/dev/null || :)"; \
+    if [ -n "$p" ]; then printf 'Acquire::http::Proxy "%s";\n' "$p" > /etc/apt/apt.conf.d/99proxy; fi; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends libatomic1; \
+    rm -f /etc/apt/apt.conf.d/99proxy; \
+    rm -rf /var/lib/apt/lists/*; \
+    node --version >/dev/null; \
     groupadd -g 10001 dev; \
     useradd -u 10001 -g 10001 -M -d /tmp -s /bin/bash dev; \
     mkdir -p /src; chown 10001:10001 /src
