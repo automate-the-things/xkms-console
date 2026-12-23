@@ -44,7 +44,7 @@ In a browser the API is at the page's own origin. In the desktop window it shoul
 
 ## Consumed SDK packages
 
-`web/app/package.json` pins both packages to go-xkms release files. go-xkms has not published them yet. Until it does, no make target and no CI job installs, type-checks, tests or builds `web/app`. See [Skips](../standalone-build/engineering.md#skips).
+`web/app/package.json` pins both packages to files of the go-xkms release v0.67.0-alpha, which has neither. `@go-xkms/sdk` is in the releases from v0.69.0-alpha on; `@go-xkms/svelte-auth` is in none. Until one release has both and `web/app` pins it, no make target and no CI job installs, type-checks, tests or builds `web/app`. See [Skips](../standalone-build/engineering.md#skips).
 
 `@go-xkms/svelte-auth`:
 

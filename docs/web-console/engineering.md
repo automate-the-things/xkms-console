@@ -149,7 +149,7 @@ The server lists keys and certificates per backend, so both lists also need `bac
 
 ## Tests
 
-No make target and no CI job runs the first two tiers while `web/app` is skipped. The CI job for the live tier is skipped too, until go-xkms publishes a server.
+No make target and no CI job runs the first two tiers while `web/app` is skipped. The CI job for the live tier is skipped too, because `CORE_SERVER_VERSION` is `none`. A pinned server alone does not make that tier run; [live-e2e](../live-e2e/engineering.md#state) names what else is missing.
 
 | Tier | Where | Needs |
 |---|---|---|

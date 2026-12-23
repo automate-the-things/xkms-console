@@ -77,4 +77,4 @@ The last three apply to npm scripts in `web/app`, whose packages cannot be insta
 
 ## License
 
-Dual-licensed: AGPL-3.0 ([LICENSE](LICENSE)), or a commercial license from licensing@automatethethings.com.
+AGPL-3.0. See [LICENSE](LICENSE).
