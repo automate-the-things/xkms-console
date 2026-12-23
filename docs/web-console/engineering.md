@@ -47,7 +47,7 @@ Design and consumed API: [architecture.md](architecture.md). Paths below are und
 | Function | Contract |
 |---|---|
 | `loadSession()` | Reads `auth.me()` into `sessionStore` |
-| `can(resource, action)` | True only when `permissions["<resource>:<action>"]` is `true`. False without a session |
+| `can(resource, action)` | True only when `permissions["<resource>:<action>"]` is `true`. False without a session. The console expects a server with role checks turned off to return every permission as `true` |
 | `hasCapability(name)` | Whether the server offers a feature |
 | `sessionTenant()` | The identity's tenant, or undefined |
 | `clearSession()` | Forgets the session, at sign-out |
@@ -58,7 +58,7 @@ The ways to gate:
 |---|---|---|
 | `itemVisible` in `src/lib/nav.ts` | Menu items | Hidden unless both the permission and the capability pass |
 | `GatedButton` | Actions on Passwords, Platform secrets, OIDC credentials and SSH | Disabled, with the reason in its title and for screen readers. TPM policies, Certificate authority, PIN, Backends (**Show details**) and Dashboard (**Generate a key**) do the same with their own code. Certificate detail replaces Delete with the reason as text |
-| `can()` around the control | Actions on Keys, Key detail, FROST, Image signing keys and Users | The control is left out |
+| `can()` around the control | Actions on Keys, Key detail, FROST, Image signing keys and Users | The control is left out. On Key detail, a sentence takes the place of **Rotate** |
 | `src/lib/access.ts` | User and tenant detail | The tab or action is disabled, with a reason |
 | `src/lib/keyDetailTabs.ts` | Key detail | A tab is hidden. An operation is disabled, with a reason |
 
@@ -68,8 +68,8 @@ Confirmation differs by action:
 |---|---|
 | `TypedConfirm`, which asks for the exact name | Delete a password entry, platform secret, OIDC credential or SSH key; unbind an image signing key |
 | The view's own typed check | Delete a certificate or a TPM policy; revoke a certificate |
-| A dialog with **Cancel** and **Rotate**, nothing to type | Rotate the TPM policy authority |
-| None: the action runs at once | Delete a key, a FROST key or a user; remove a vault factor; revoke a TPM policy |
+| A dialog with **Cancel** and **Rotate**, nothing to type | Rotate the TPM policy authority. The dialog says that approvals are lost; the server signs approved policies again |
+| None: the action runs at once | Delete a key, a FROST key or a user; disable a user; remove a vault factor; revoke or re-approve a TPM policy or change its auto-unseal; reseal a platform secret; change a tenant's TPM mode, quotas or entitlements |
 
 `App.svelte` has no permission check per route. A view opened by its address shows the server's 403 as an error.
 
@@ -80,19 +80,19 @@ Confirmation differs by action:
 | View | Shown with | Actions and their permissions |
 |---|---|---|
 | Dashboard | always | Shows health, version, and clustered or standalone. The backend count needs `backends:list`; the key and certificate counts need that and `keys:list` or `certs:list`. With no keys, it shows a **Generate a key** link, disabled without `keys:create` |
-| Keys | `keys:list` | Generate needs `keys:create`, import needs `keys:import` |
+| Keys | `keys:list` | Generate needs `keys:create` and `backends:list`, import needs `keys:import` |
 | Key detail | `keys:list` | See [Key detail](#key-detail) |
 | FROST | `keys:list`, capability `frost` | Generate needs `keys:create`, Import `keys:import`, Verify `keys:verify`, Delete `keys:delete`. The capability means that the server is built with FROST, not that a FROST backend is configured. Generate sends `ed25519`, `secp256k1` or `p256`, which the server refuses; it accepts full names such as `FROST-Ed25519-SHA512`. The unit tests mock the client, so they do not show this |
-| Image signing keys | `attestation_signing_keys:list` | `attestation_signing_keys:bind`, `get` |
+| Image signing keys | `attestation_signing_keys:list` | `attestation_signing_keys:bind`, `get`. The bind dialog lists keys without a backend, which the server refuses, so it always asks for a typed key ID |
 | Certificates, certificate detail | `certs:list` | Delete needs `certs:revoke` |
 | Certificate authority | capability `ca` | `certs:read`, `issue`, `revoke` |
-| TPM policies | capability `tpm_policies` | `tpm_policy:get`, `create`, `update`, `verify`, `rotate`, `revoke`, `delete`; binding a key needs `keys:create` |
+| TPM policies | capability `tpm_policies` | `tpm_policy:get`, `create`, `update`, `verify`, `rotate`, `revoke`, `delete`; binding a key needs `keys:create` and always uses the backend ID `tpm2` |
 | Passwords | `passwords:read`, capability `passwords` | `passwords:write`, `delete` |
 | Platform secrets | capability `platform` | Store `keys:create`, reveal `keys:get`, reseal `keys:update`, delete `keys:delete` |
 | OIDC credentials | `oidc_credentials:list`, capability `oidc_credentials` | `oidc_credentials:create`, `update`, `token`, `delete` |
 | SSH | `ssh:read`, capability `ssh` | `ssh:write`, `delete` |
-| Users, user detail | `users:list` | `users:create`, `read`, `enable`, `disable`, `delete`. Binding a certificate needs `users:update` |
-| Tenants, tenant detail | `tenants:list`, capability `tenants` | `tenants:set_quotas`, `set_entitlements`, `set_tpm_mode`. **+ Create** has no gate; the server refuses it when the role does not allow it |
+| Users, user detail | `users:list` | `users:create`, `read`, `enable`, `disable`, `delete`. Binding a certificate needs `users:update`. Every create fails today: the server requires an email address, which the page and the SDK's request type do not have |
+| Tenants, tenant detail | `tenants:list`, capability `tenants` | `tenants:set_quotas`, `set_entitlements`, `set_tpm_mode`. **+ Create** has no gate; the server refuses it when the role does not allow it. From go-xkms v0.68.0-alpha on, every create fails: the server also requires a first administrator, which the page does not send |
 | Backends | `backends:list` | Details need `backends:read` |
 | PIN | `pin:read` | `pin:write` |
 | PIV | `piv:read` | None. Without `backends:list` the operator types the backend name |
@@ -130,7 +130,7 @@ Overview, Quotas and Entitlements need the capability `tenants`, and `tenants:re
 The server lists keys and certificates per backend, so both lists also need `backends:list`.
 
 - Certificates: `src/lib/certList.ts` reads every page of each backend. One failing backend is left out; when all fail, the view shows the error.
-- Keys: `KeysView.svelte` makes one list call per backend and does not follow pages. One failing backend fails the whole list.
+- Keys: `KeysView.svelte` makes one list call per backend and does not follow pages. One failing backend fails the whole list. A row or a link opens the first loaded key with that ID, whatever its backend, so a key with the same ID on a second backend, or one past the first page, cannot be opened.
 
 ### Search
 
@@ -164,7 +164,7 @@ Coverage floors are 90 percent for statements, lines and functions, and 80 perce
 
 ### Mocked API tier
 
-- `installDefaultApiMocks` in `e2e/support/mockApi.ts` answers every call under `/api/v1`, `/xkms/v1` and `/health`. A read with no mock gets `{}`; a write with no mock gets 404. Install `mockOnce` and `mockError` overrides after the defaults.
+- `installDefaultApiMocks` in `e2e/support/mockApi.ts` answers every call under `/api/v1`, `/xkms/v1` and `/health`. A read with no mock gets `{}`; a write with no mock gets 404. Install `mockOnce` and `mockError` overrides after the defaults. The default for `GET /api/v1/platform/status` has no `names`, which the Platform Secrets page reads: a test that opens that page must override it.
 - `seedAuthenticated` in `e2e/support/mockAuth.ts` signs in through a fake desktop bridge and the real `bootstrapDesktop`.
 - `sign-in.spec.ts` compares `ALL_PERMISSIONS` with the permissions in the source. Add a new permission there. It finds only literal `can("x", "y")` calls and `requires` entries, so it misses the checks in `access.ts`, `keyDetailTabs.ts`, `DashboardView.svelte`, `TpmPoliciesView.svelte` and `SigningKeysView.svelte`. `ALL_PERMISSIONS` has no `attestation_signing_keys:list`, which `nav.ts` requires; by the code, this test fails until it is added.
 - The mocks prove what the console does with a response, not that the server sends it. The live tier is for that.

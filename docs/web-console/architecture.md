@@ -55,7 +55,7 @@ In a browser the API is at the page's own origin. In the desktop window it shoul
 | `getValidAccessToken`, `readRefreshToken` | The bearer token, and sign-out |
 | `BrowserCredentialProvider` | Passkey and certificate ceremonies |
 | `isNetworkFailure`, `isUserDeclined` | Sorting sign-in failures |
-| `AuthContext`, `AuthTokens` | Types |
+| `AuthContext`, `AuthTokens`, `AuthMethod`, `AuthClientHost`, `CredentialProvider` | Types |
 
 `@go-xkms/sdk`: `XkmsClient`, `XkmsApiError`, `isWailsRuntime`, `pcrBranch`, the vault helpers `enrollVaultPasskey`, `unlockVaultPasskey`, `keyFactorFingerprints` and `unlockWithXkey`, and the request and response types.
 

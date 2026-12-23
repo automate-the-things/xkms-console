@@ -9,7 +9,7 @@ The console was imported from go-xkms, where it built against sibling directorie
 
 ## Shape
 
-- **Units.** The `Makefile` lists the web units and includes `build/web.mk`, which defines every web target. `web/app` is a GUI unit: it is built, tested and released. `test/integration/web` is a test unit: it is never released.
+- **Units.** The `Makefile` lists the web units and includes `build/web.mk`, which defines every web target. `web/app` is a GUI unit: it is built, tested and released unless it is skipped, as it is now. `test/integration/web` is a test unit: it is never released.
 - **One toolchain image.** Node, npm, the Playwright system libraries and trivy are in one image, built from `build/docker/devcontainer/Dockerfile`. Its tag is a hash of its inputs, so a changed pin gives a new image.
 - **Published dependencies.** go-xkms reaches this repository as npm packages from its releases, as a Go module from the module proxy, and as an xkmsd release binary, checked against a pinned SHA-256.
 - **Named skips.** A unit that cannot build yet is skipped by a variable with a fixed reason. CI shows each skip as a notice.
@@ -41,8 +41,8 @@ The console was imported from go-xkms, where it built against sibling directorie
 
 ## Current limits
 
-- `web/app` is skipped with the reason `core-sdk-unpublished`. The pinned go-xkms release, v0.67.0-alpha, has neither npm package. Later releases have `@go-xkms/sdk`; none has `@go-xkms/svelte-auth`.
-- `CORE_SERVER_VERSION` is `none`, so the CI `e2e` job runs no test.
+- `web/app` is skipped with the reason `core-sdk-unpublished`. The pinned go-xkms release, v0.67.0-alpha, has neither npm package. Releases from v0.69.0-alpha on have `@go-xkms/sdk`; none has `@go-xkms/svelte-auth`.
+- `CORE_SERVER_VERSION` is `none`, although go-xkms releases carry the xkmsd binary, so the CI `e2e` job runs no test. A pin alone is not enough: see [live-e2e](../live-e2e/engineering.md#state).
 - No release is possible: `make dist` fails while every GUI unit is skipped.
 
 ## Not in scope

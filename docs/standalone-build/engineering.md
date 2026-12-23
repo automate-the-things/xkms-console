@@ -23,7 +23,7 @@ Design: [architecture.md](architecture.md).
 |---|---|
 | `make web-check` | Fails on a malformed or duplicate unit, a directory outside the repository, a GUI unit name without the `WEB_NAME` prefix, an unknown skip name or reason, or an active unit without `package.json` or `package-lock.json` |
 | `make web-name` | Prints `WEB_NAME` |
-| `make web-skips` | Prints each skipped unit and the text of its reason. For `core-sdk-unpublished` that is `the core project publishes no SDK package` |
+| `make web-skips` | Prints each skipped unit and the text of its reason. For `core-sdk-unpublished` that is `the core project publishes no SDK package`. The text is fixed by the template and is out of date: `@go-xkms/sdk` is published, `@go-xkms/svelte-auth` is not |
 | `make web-assets VERSION=<v>` | Prints the release file names; nothing while every GUI unit is skipped. Fails without `VERSION` |
 | `make toolchain-hash` | Prints the hash of the image inputs |
 | `make toolchain-image` | Prints `xkms-console-toolchain:<hash>` |
@@ -119,9 +119,9 @@ The `lint` script of each unit runs it. The `lint` script of `test/integration/w
 | `e2e` | Verifies and installs `.core/server/xkmsd`, then `make e2e`. With the pin at `none` it does neither, prints a notice and succeeds | yes |
 | `ci-gate`, shown as `CI Gate` | Fails unless every job above succeeded | no |
 
-[toolchain-image.yml](../../.github/workflows/toolchain-image.yml) publishes the image to ghcr.io on a push to `main`, when no image with that hash is there. [release.yml](../../.github/workflows/release.yml) builds a `v<version>` tag whose commit is on `main`, compares the files with `make web-assets`, and creates the GitHub release.
+[toolchain-image.yml](../../.github/workflows/toolchain-image.yml) publishes the image to ghcr.io on a push to `main` or a manual run on `main`, when no image with that hash is there. [release.yml](../../.github/workflows/release.yml) builds a `v<version>` tag whose commit is on `main`, compares the files with `make web-assets`, and creates the GitHub release.
 
-[code-review.yml](../../.github/workflows/code-review.yml) reviews pull requests. [code-review-claude.yml](../../.github/workflows/code-review-claude.yml) is started by hand for a head that the first review could not cover. [failure-issue.yml](../../.github/workflows/failure-issue.yml) opens an issue for a failed run of a workflow that calls it.
+[code-review.yml](../../.github/workflows/code-review.yml) reviews pull requests. It starts [code-review-claude.yml](../../.github/workflows/code-review-claude.yml) when the review route chooses Claude, when Codex is unavailable, or when the repository has no Codex token budget left or set. That workflow can also be started by hand, but it reviews only a head that the route or a Codex-unavailable marker gives to Claude. [failure-issue.yml](../../.github/workflows/failure-issue.yml) is called by `toolchain-image.yml` only. It keeps one open issue while publishing fails and closes it at the next successful run.
 
 The image is scanned before it is published, and a critical or high finding that has a fix stops it. `scripts/npm-tar-exception.json` excepts the findings in the `tar` package that npm bundles. `scripts/trivy-npm-tar-exception.py` fails the scan once an npm release requires a fixed `tar`.
 

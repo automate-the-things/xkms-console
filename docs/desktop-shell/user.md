@@ -3,7 +3,7 @@
 > **Status: NORMATIVE** · Scope: starting and connecting the desktop console · Last verified: 2026-12-23
 > Conflicts with this document are defects. Fix them here first.
 
-The desktop console shows the same screens as the [web console](../web-console/user.md), in its own window. There is no release yet: you need a binary built with `make desktop-build-gui`. Read the known gap in [Troubleshooting](#troubleshooting) first.
+The desktop console shows the same screens as the [web console](../web-console/user.md), in its own window. There is no release yet. You need a binary built with `make desktop-build-gui`, and that target cannot run from published packages today: see [Build](engineering.md#build). Read the known gap in [Troubleshooting](#troubleshooting) first.
 
 ## Before you start
 
@@ -49,6 +49,7 @@ Messages are printed in the terminal.
 | Message or problem | What to do |
 |---|---|
 | `remote mode requires XKMS_SERVER_URL or a saved bookmark` | Set `XKMS_SERVER_URL`, or add a bookmark |
+| `read bookmarks` or `decode bookmarks` | `bookmarks.json` cannot be read or is not a valid JSON list of bookmarks. Correct it, or set `XKMS_SERVER_URL`; the start then does not read the file |
 | `unknown XKMS_DESKTOP_MODE` | Use `remote` or `standalone` |
 | `load standalone config` | Check that the file in `XKMS_CONFIG` exists, that you can read it and that it is a valid xkmsd configuration. The rest of the message says which |
 | A message with `loopback:` | The key service inside the application could not start or stop. The rest of the message gives the cause |

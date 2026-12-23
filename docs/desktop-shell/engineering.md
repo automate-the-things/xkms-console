@@ -23,7 +23,7 @@ The last three run `desktop-stage` first. It fails when `web/app/dist/index.html
 
 All three tags are needed. Without `production`, Wails returns an error at start. Without `webkit2_41`, it links WebKitGTK 4.0.
 
-`go vet` leaves out the `frontend` package, because its `//go:embed all:dist` does not compile without a bundle. It also leaves out `gui_enabled.go`, which needs the `desktop` tag. No target vets either one.
+`go vet` leaves out the `frontend` package, because its `//go:embed all:dist` does not compile without a bundle. It also leaves out `gui_enabled.go`, which needs the `desktop` tag. `make desktop-test` runs only the small set of vet checks built into `go test` on `frontend`. No target vets `gui_enabled.go`.
 
 ## Configuration
 
@@ -52,6 +52,8 @@ In standalone mode go-xkms loads the file as xkmsd does: `XKMS_` variables for x
 ## Persistence
 
 Bookmarks are a JSON list in `xkms-desktop/bookmarks.json` under the user configuration directory (`$XDG_CONFIG_HOME` on Linux). The shell creates the directory with mode `0700`, on read as well as on save, and the file with mode `0600`. It does not change the mode of a directory or file that already exists. A missing or empty file is an empty list.
+
+The file has no version field. Saving rewrites the whole list, so fields the shell does not know are lost. The write is neither atomic nor locked: two running copies can overwrite each other's change.
 
 ## Errors
 
