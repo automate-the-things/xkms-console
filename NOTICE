@@ -1,0 +1,75 @@
+xkms-console
+Copyright (c) 2025 Jeremy Hahn
+Copyright (c) 2025 Automate The Things, LLC
+
+This software is dual-licensed:
+
+1. GNU Affero General Public License v3.0 (AGPL-3.0)
+   See LICENSE file for full license text
+   https://www.gnu.org/licenses/agpl-3.0.html
+
+2. Commercial License
+   Contact: licensing@automatethethings.com
+   See LICENSE-COMMERCIAL.md file for details
+
+---
+
+THIRD-PARTY COMPONENTS
+
+This software uses the following open-source components directly. The
+packages that they depend on are listed in web/app/package-lock.json and
+web/desktop/go.mod.
+
+### Web console (web/app), also embedded in the desktop console
+
+## Svelte
+Copyright (c) 2016-2025 Svelte Contributors
+License: MIT License
+https://github.com/sveltejs/svelte
+
+## Tailwind CSS
+Copyright (c) Tailwind Labs, Inc.
+License: MIT License
+https://github.com/tailwindlabs/tailwindcss
+
+## daisyUI
+Copyright (c) 2020 Pouya Saadeghi
+License: MIT License
+https://github.com/saadeghi/daisyui
+
+## Lucide (lucide-svelte)
+Copyright (c) Lucide Contributors 2026
+Copyright (c) Cole Bemis 2013-2026, for the portions from Feather
+License: ISC License; MIT License for the portions from Feather
+https://github.com/lucide-icons/lucide
+
+## Martian Mono (@fontsource/martian-mono)
+Copyright 2020 The Martian Mono Project Authors
+License: SIL Open Font License 1.1
+https://github.com/evilmartians/mono
+
+## Schibsted Grotesk (@fontsource/schibsted-grotesk)
+Copyright 2023 The Schibsted-Grotesk Project Authors
+License: SIL Open Font License 1.1
+https://github.com/schibsted/schibsted-grotesk
+
+### Desktop console (web/desktop)
+
+## Go Standard Library
+Copyright (c) 2009 The Go Authors
+License: BSD 3-Clause
+https://golang.org/LICENSE
+
+## Wails
+Copyright (c) 2018-Present Lea Anthony
+License: MIT License
+https://github.com/wailsapp/wails
+
+The desktop console also contains the go-xkms engine. The NOTICE file of
+go-xkms lists the components of that engine:
+https://github.com/automate-the-things/go-xkms/blob/main/NOTICE
+
+---
+
+For licensing inquiries, contact:
+licensing@automatethethings.com

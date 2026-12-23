@@ -124,4 +124,4 @@ The other desktop targets are in [the desktop engineering document](docs/desktop
 
 ## License
 
-AGPL-3.0. See [LICENSE](LICENSE).
+xkms-console is dual-licensed: the GNU Affero General Public License v3.0 (AGPL-3.0, see [LICENSE](LICENSE)), or a commercial license from Automate The Things, LLC (see [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md)). [NOTICE](NOTICE) lists the third-party components.
