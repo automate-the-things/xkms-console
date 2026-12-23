@@ -27,13 +27,11 @@ Design: [architecture.md](architecture.md).
 | `make web-assets VERSION=<v>` | Prints the release file names; nothing while every GUI unit is skipped. Fails without `VERSION` |
 | `make toolchain-hash` | Prints the hash of the image inputs |
 | `make toolchain-image` | Prints `xkms-console-toolchain:<hash>` |
-| `make docker-build-toolchain` | Builds that image |
+| `make docker-build-toolchain` | Builds that image. Reads the optional `APT_PROXY` and `NPM_REGISTRY` and passes them as build secrets |
 
 The hash covers the Dockerfile, `scripts/tool-pins.sh`, `scripts/install-trivy.sh` and `.trivy-version`.
 
 ## Targets that run in the toolchain image
-
-`scripts/in-toolchain-image.sh` keeps Go build caches in named Docker volumes between runs. `CI_CACHE=off` uses none.
 
 Each target runs for every unit that is not skipped.
 
@@ -55,6 +53,22 @@ IN_IMAGE_NETWORK=bridge scripts/in-toolchain-image.sh "$(make -s toolchain-image
 ```
 
 The script copies the checkout into the container. Files written there do not come back: a lock file from `make lock` or an archive from `make dist` is lost unless the command also writes it to standard output, as `deps-tar` and `dist-tar` do.
+
+The script reads these variables. It checks the form of each one except `CI_STACK_PREFIX` and stops with status 2 when it is wrong. It reads `CI_GO_CACHE_DIR` only with `CI_CACHE=on`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `IN_IMAGE_NETWORK` | `none` | `none` or `bridge` |
+| `IN_IMAGE_CPUS` | the CPU limit of the container the script runs in, rounded up, else the output of `nproc` | CPU limit |
+| `IN_IMAGE_MEMORY` | the memory limit of the container the script runs in, else `8g` | Memory limit, without swap |
+| `IN_IMAGE_UID` | `10001` | User and group ID in the container; `0` is refused |
+| `IN_IMAGE_SCRATCH` | `/var/tmp` | Directory for temporary files in the container, an absolute path |
+| `CI_CACHE` | `on` | `on` keeps Go caches between runs, `off` uses none |
+| `CI_CACHE_CLASS` | `pr` | `pr`, `mq` or `main`: which set of cache volumes to use |
+| `CI_GO_CACHE_DIR` | unset | A host directory, as an absolute path, for the caches in place of Docker volumes. The script creates `gobuild`, `golangci` and `gomod` there and changes their owner to `IN_IMAGE_UID` |
+| `CI_STACK_PREFIX` | `<checkout directory name>-ci-` | Prefix of the container and volume names |
+
+The command runs in `sh`. Of the caller's own variables, `CI` reaches it. With `bridge`, the Go proxy, git configuration and trivy database settings that the script lists do too. Set any other variable inside the command.
 
 `make clean` removes `bin/`, the three bundle directories, `web/app/coverage`, `.core/` and each `node_modules`. It leaves the archives in `build/` and the Playwright reports. The `desktop-*` targets are in [desktop-shell](../desktop-shell/engineering.md).
 
@@ -106,9 +120,11 @@ It exits with an error on any of these:
 
 The `lint` script of each unit runs it. The `lint` script of `test/integration/web` also runs `scripts/check-self-contained.test.mjs`. While `web/app` is skipped, the check runs once per `make lint`, over the whole repository.
 
+The check does not look at a dependency given as a git or web address or as a bare path such as `../x`, nor inside a nested `overrides` object.
+
 ## CI
 
-[ci.yml](../../.github/workflows/ci.yml):
+[ci.yml](../../.github/workflows/ci.yml) runs on pull requests to `main`, on pushes to `main`, in the merge queue and by hand:
 
 | Job | Runs | Network |
 |---|---|---|
@@ -123,7 +139,14 @@ The `lint` script of each unit runs it. The `lint` script of `test/integration/w
 
 [code-review.yml](../../.github/workflows/code-review.yml) reviews pull requests. It starts [code-review-claude.yml](../../.github/workflows/code-review-claude.yml) when the review route chooses Claude, when Codex is unavailable, or when the repository has no Codex token budget left or set. That workflow can also be started by hand, but it reviews only a head that the route or a Codex-unavailable marker gives to Claude. [failure-issue.yml](../../.github/workflows/failure-issue.yml) is called by `toolchain-image.yml` only. It keeps one open issue while publishing fails and closes it at the next successful run.
 
-The image is scanned before it is published, and a critical or high finding that has a fix stops it. `scripts/npm-tar-exception.json` excepts the findings in the `tar` package that npm bundles. `scripts/trivy-npm-tar-exception.py` fails the scan once an npm release requires a fixed `tar`.
+The image is scanned before it is published, and a critical or high finding that has a fix stops it. `scripts/npm-tar-exception.json` excepts the findings in the `tar` package that npm bundles. `scripts/trivy-npm-tar-exception.py` fails the scan once an npm release requires a fixed `tar`, and when it has findings to except but cannot read the npm registry. `scripts/ci-image-history.sh` then refuses an image whose history or configuration holds a private address, an internal address of the runner or a credential. It names the history entry or the configuration, never the value.
+
+## Invariants
+
+- `lint`, `typecheck`, `unit` and `build` run without network access in CI.
+- The local tag of the toolchain image is the hash of its inputs. The published tag is `<hash>-main`.
+- A test unit is never in a release.
+- `make web-check`, and so `make deps` and `make lock`, refuses a skip reason that `build/web.mk` does not know. The other targets do not check it.
 
 ## Error semantics
 

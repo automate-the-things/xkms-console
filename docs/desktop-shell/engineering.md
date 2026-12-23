@@ -33,9 +33,11 @@ All three tags are needed. Without `production`, Wails returns an error at start
 | `XKMS_SERVER_URL` | the first saved bookmark | Base URL, in remote mode |
 | `XKMS_CONFIG` | `/etc/xkms/xkmsd.yaml` | xkmsd configuration file, in standalone mode |
 
-An empty variable counts as unset. There are no command-line flags.
+For these three, an empty variable counts as unset. There are no command-line flags.
 
-In standalone mode go-xkms loads the file as xkmsd does: `XKMS_` variables for xkmsd settings override the file, and the result must pass xkmsd's validation. The shell's engine then serves REST only, on `127.0.0.1` and a free port, whatever host, port and protocols the file sets.
+`XKMS_DESKTOP_MODE` decides first: with `standalone`, `XKMS_SERVER_URL` is ignored. The shell does not check the form of the base URL. It passes it to the console as given.
+
+In standalone mode go-xkms loads the file as xkmsd does: `XKMS_` variables for xkmsd settings override the file, even when they are empty, and the result must pass xkmsd's validation. The shell's engine then serves REST only, on `127.0.0.1` and a free port, whatever host, port and protocols the file sets.
 
 ## Bridge
 
@@ -45,7 +47,7 @@ In standalone mode go-xkms loads the file as xkmsd does: `XKMS_` variables for x
 |---|---|---|
 | `GetConnection()` | JSON text: `mode`, `base_url`, and `token` when there is one | `{}` when encoding fails |
 | `ListBookmarks()` | A list of `name` and `base_url` | An empty list when the file cannot be read or decoded |
-| `SaveBookmark(name, baseURL)` | An error or nothing | Replaces the bookmark with that name, or adds one |
+| `SaveBookmark(name, baseURL)` | An error or nothing | Changes the URL of the first bookmark with that name, or adds one at the end |
 
 `bootstrapDesktop()` in `web/app/src/lib/desktop.ts` does nothing without the Wails runtime or the bridge, or when `GetConnection()` fails or returns invalid JSON. It returns `true` only when it set up a standalone session.
 
@@ -63,16 +65,33 @@ The file has no version field. Saving rewrites the whole list, so fields the she
 | `loopback.LaunchError`, from go-xkms | The standalone engine cannot be built or started. The shell returns it as it is |
 | `GUIUnavailableError` | The binary was built without the `desktop` tag |
 
-`run` logs the error and `main` exits with status 1. An engine that fails to start stops the program; there is no fallback to another mode.
+The text of a `ConfigError` is `xkms-desktop: <reason>`, followed by the cause when there is one:
+
+| Reason | From |
+|---|---|
+| `unknown XKMS_DESKTOP_MODE: <value>` | The mode |
+| `remote mode requires XKMS_SERVER_URL or a saved bookmark` | No URL, and either no bookmark or a first bookmark with an empty `base_url` |
+| `load standalone config` | The xkmsd configuration file |
+| `resolve user config dir`, `create config dir` | The bookmark directory |
+| `read bookmarks`, `decode bookmarks`, `encode bookmarks`, `write bookmarks` | The bookmark file |
+| `wails run` | The window |
+
+`run` logs an error that it meets itself, and `main` exits with status 1. An error of a bridge method does not stop the program. An engine that fails to start stops the program; there is no fallback to another mode.
 
 ## Invariants
 
 - The engine is stopped on every way out of `run`, a window failure included. `run` returns its error and only `main` calls `os.Exit`, because `os.Exit` skips deferred calls.
 - The log line for a connection has the mode and base URL, never the token.
+- A remote connection never carries a token.
+- The connection is resolved once, before the window opens, and does not change while the program runs.
 
 ## Observability
 
-Text logs go to standard error: the mode and base URL chosen, `xKMS desktop started`, and any failure to connect, to run the window or to stop the engine. go-xkms adds its launch line, `loopback engine launched`, to the same log. The engine's server has its own logger, which writes to standard output.
+Text logs go to standard error: the mode and base URL chosen, `xKMS desktop started`, and any failure to connect, to run the window or to stop the engine. go-xkms adds its launch line, `loopback engine launched`, to the same log. The shell logs at `info` and above, and no setting changes that.
+
+The engine's server has its own logger, which writes to standard output. The `logging` section of the xkmsd configuration sets its level and format. Both are required: without them the configuration is invalid and the shell does not start.
+
+No bridge method logs its failures. `SaveBookmark()` returns its error to the console, so `encode bookmarks` and `write bookmarks` never reach the log.
 
 ## Tests
 

@@ -92,7 +92,9 @@ A screen that needs another call needs it in the go-xkms SDK first.
 |---|---|
 | `localStorage`, `xkms_theme` | The theme |
 | `sessionStorage`, `xkms.tenant` | The selected tenant |
-| `@go-xkms/svelte-auth` | The access and refresh tokens, under the `xkms` prefix |
+| `localStorage`, `xkms_token` and `xkms_refresh_token` | The access and refresh tokens. `@go-xkms/svelte-auth` writes and removes them |
+
+The session (name, roles, permissions and capabilities) is in memory only. So are the vault passwords that the page shows.
 
 ## Trust boundaries
 

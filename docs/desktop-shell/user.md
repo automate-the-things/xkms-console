@@ -50,8 +50,10 @@ Messages are printed in the terminal.
 |---|---|
 | `remote mode requires XKMS_SERVER_URL or a saved bookmark` | Set `XKMS_SERVER_URL`, or add a bookmark |
 | `read bookmarks` or `decode bookmarks` | `bookmarks.json` cannot be read or is not a valid JSON list of bookmarks. Correct it, or set `XKMS_SERVER_URL`; the start then does not read the file |
+| `resolve user config dir` or `create config dir` | The directory for `bookmarks.json` cannot be found or created. Check `$XDG_CONFIG_HOME` or `$HOME`, or set `XKMS_SERVER_URL` |
 | `unknown XKMS_DESKTOP_MODE` | Use `remote` or `standalone` |
 | `load standalone config` | Check that the file in `XKMS_CONFIG` exists, that you can read it and that it is a valid xkmsd configuration. The rest of the message says which |
 | A message with `loopback:` | The key service inside the application could not start or stop. The rest of the message gives the cause |
+| `wails run` | The window could not open or stopped with an error. The rest of the message gives the cause |
 | `GUI support not compiled` | The binary has no window. Build it with `make desktop-build-gui` |
 | The window opens but no screen can load data | A possible defect, not confirmed: the console may not use the address it was given, or the window may be blocked from calling the server. Use the web console instead |

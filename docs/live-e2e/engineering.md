@@ -31,7 +31,7 @@ Read by `run-server.sh`:
 | `XKMS_SKIP_WEB_BUILD` | unset | `1` skips `make build-web` when `web/dist/index.html` exists. Read only when the script builds the server |
 | `XKMS_TEST_SO_PIN` | a fixed test value | The security officer PIN of the throwaway server |
 
-The server's settings are in [config.yaml](../../test/integration/web/config.yaml): REST on the loopback address only, TLS with a certificate from a self-signed test CA, a passphrase barrier, a file datastore, the software backend, and WebAuthn with public registration. `ratelimit` and `metrics` are off.
+The server's settings are in [config.yaml](../../test/integration/web/config.yaml): REST on `127.0.0.1:18463` only, TLS with a certificate from a self-signed test CA, a passphrase barrier, a file datastore, the software backend, and WebAuthn with public registration. `ratelimit` and `metrics` are off. `config.yaml`, `playwright.config.ts` and `run-server.sh` each name the port. Do not set `XKMS_` variables for server settings: xkmsd reads them over `config.yaml`, and with another port the suite cannot reach the server.
 
 ## Run order
 
@@ -39,13 +39,21 @@ The server's settings are in [config.yaml](../../test/integration/web/config.yam
 2. When `XKMS_XKMSD_BIN` is unset, the script first runs `make build-web`, unless `XKMS_SKIP_WEB_BUILD` skips it, and then builds the server. This needs Node and npm for the bundle, and Go and a C compiler for the server. The script then deletes the data of the last run under `.runtime/`.
 3. `xkmsd init` creates the barrier, the administrator credential and the TLS certificate. The PIN is passed in the environment, not in the configuration file.
 4. The server starts sealed, and the script unseals it.
-5. The tests run with one worker and no retry.
+5. The tests run with one worker and no retry. Each has 60 seconds.
+6. After the tests, Playwright stops the script and the server. If the script exits by itself, it stops the server.
 
-Playwright never reuses a running server, so each run starts from empty state.
+## Invariants
+
+- Each run starts from empty state: Playwright never reuses a running server, and the script deletes the old data.
+- A test that needs an operator registers its own, so no test depends on another.
 
 ## Output and errors
 
 Playwright writes `test-results/` and an HTML report in `playwright-report/`, both ignored by git. A failed test leaves a screenshot. No trace is recorded: it is set for the first retry, and there are no retries.
+
+Playwright shows the output of the script and the server in its own output. The script's own lines start with `[run-server]`. The server logs JSON at `info`.
+
+`[run-server] web/dist/index.html missing after build-web; the UI would not be embedded` means that `make build-web` succeeded but left no bundle to embed. The script then exits with status 1.
 
 The script stops at the first foreground command that fails. The server runs in the background, so its failure shows when the unseal step fails. If the script exits early, or `/health` does not answer within 180 seconds, build time included, Playwright stops and no test runs.
 
