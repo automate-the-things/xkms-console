@@ -35,8 +35,7 @@ A button is missing when the server or your browser does not support that method
 - **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why.
 - **Rotate a key**: open the key, go to **Policy** and choose **Rotate**. Earlier versions still decrypt and verify.
 - **Delete a key**: open the key, go to **Lifecycle** and choose **Delete**. The key is deleted at once; the console does not ask you to confirm.
-- **FROST** holds threshold signing keys. **Delete** in the FROST list also acts at once.
-- **FROST dealer packages** contain secret shares and are shown once. **Copy** copies only the secret share, but **Import** needs the whole package, so pass every field of it to its participant. Do this before you choose **Discard**, open another page or reload.
+- **FROST** holds threshold signing keys. Dealer packages contain secret shares: copy each one to its participant before you choose **Discard** or reload the page. **Delete** in the FROST list also acts at once.
 - **Image signing keys** sets which key signs a repository. **Resolve** shows the key for a repository name.
 
 ## Certificates
