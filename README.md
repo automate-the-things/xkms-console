@@ -1,6 +1,6 @@
 # xkms-console
 
-The web console and the desktop console of [go-xkms](https://github.com/automate-the-things/go-xkms), the key management service. Both run the same Svelte single-page application, which calls the xkmsd REST API. The desktop console connects to a remote xkmsd or runs the go-xkms engine in its own process.
+The web console and the desktop console of [go-xkms](https://github.com/automate-the-things/go-xkms), the key management service. Both run the same Svelte single-page application, which calls the xkmsd REST API. The desktop console connects to a remote xkmsd or runs the go-xkms engine in its own process. Operators use it to manage keys, certificates, TPM policies, secrets, users and tenants.
 
 | Path | What it is |
 |---|---|
@@ -9,7 +9,7 @@ The web console and the desktop console of [go-xkms](https://github.com/automate
 | `test/integration/web/` | Browser tests against a running xkmsd |
 | `Makefile`, `build/`, `scripts/` | The build targets, the toolchain image and the tool pins |
 
-These directories live only in this repository; go-xkms does not carry them. Build output is not kept in this repository.
+The three console directories live only in this repository; go-xkms does not carry them. Build output is not kept in this repository.
 
 ## Status
 
@@ -23,26 +23,15 @@ Alpha. There is no release.
 
 **`make build` and `make test` do nothing today.** `web/app` is the only unit they cover and it is skipped, so both exit 0 without building or testing anything and print no notice. A green run says nothing about `web/app`. `make web-skips` prints the skipped units and the reason.
 
-## Documentation
+## Install
 
-- [Specification](docs/SPEC.md): what the project does and the state of each feature
-- Web console: [user guide](docs/web-console/user.md), [architecture](docs/web-console/architecture.md), [engineering](docs/web-console/engineering.md)
-- Desktop console: [user guide](docs/desktop-shell/user.md), [architecture](docs/desktop-shell/architecture.md), [engineering](docs/desktop-shell/engineering.md)
-- Build: [architecture](docs/standalone-build/architecture.md), [engineering](docs/standalone-build/engineering.md)
-- Live-server tests: [engineering](docs/live-e2e/engineering.md)
-- The console in go-xkms: [its documents there](https://github.com/automate-the-things/go-xkms/tree/main/docs/web-console)
+There is no release, package or image yet, and the console cannot be built from published packages today. See [Status](#status).
 
-## Build and test
+## Quick start
 
 You need Docker, GNU make, git and bash. Node, npm and the browser libraries are in the toolchain image.
 
-See what is skipped (needs neither Docker nor Node):
-
-```bash
-make web-skips
-```
-
-Then build the toolchain image and run what is active, the lint and type check of `test/integration/web`:
+The console cannot be started from published packages today. Build the toolchain image and run what is active, the lint and type check of `test/integration/web`:
 
 ```bash
 make docker-build-toolchain
@@ -52,17 +41,9 @@ IN_IMAGE_NETWORK=bridge scripts/in-toolchain-image.sh "$(make -s toolchain-image
 
 The script runs the command in a copy of the checkout, so the files it writes do not come back to your working tree.
 
-The desktop console needs Go, at the version in `web/desktop/go.mod`:
+## Configuration
 
-```bash
-make desktop-lint
-```
-
-The other desktop targets are in [the desktop engineering document](docs/desktop-shell/engineering.md).
-
-### Inputs
-
-The last three apply to npm scripts in `web/app`, whose packages cannot be installed today. The variables of the live-server tests are in [their document](docs/live-e2e/engineering.md#configuration).
+The last three apply to npm scripts in `web/app`, whose packages cannot be installed today. The variables of the live-server tests are in [their document](docs/live-e2e/engineering.md#configuration). The desktop console's variables are in [its document](docs/desktop-shell/engineering.md#configuration). `scripts/in-toolchain-image.sh` reads more settings, for its limits and caches; the script describes them.
 
 | Variable | Purpose | Default | Required | Source |
 |---|---|---|---|---|
@@ -74,6 +55,33 @@ The last three apply to npm scripts in `web/app`, whose packages cannot be insta
 | `XKMS_DEV_API` | The xkmsd that the development server (`npm run dev`) forwards API calls to | `https://localhost:8443` | no | environment |
 | `BASE_URL` | An already running console for the mocked browser tests | none, the tests use a development server on port 5180 and start it if needed | no | environment |
 | `PW_WORKERS` | Parallel workers of the mocked browser tests; ignored when `CI` is set, which gives 1 | `4` | no | environment |
+
+## Documentation
+
+- [Specification](docs/SPEC.md): what the project does and the state of each feature
+- Web console: [user guide](docs/web-console/user.md), [architecture](docs/web-console/architecture.md), [engineering](docs/web-console/engineering.md)
+- Desktop console: [user guide](docs/desktop-shell/user.md), [architecture](docs/desktop-shell/architecture.md), [engineering](docs/desktop-shell/engineering.md)
+- Build: [architecture](docs/standalone-build/architecture.md), [engineering](docs/standalone-build/engineering.md)
+- Live-server tests: [engineering](docs/live-e2e/engineering.md)
+- The console in go-xkms: [its documents there](https://github.com/automate-the-things/go-xkms/tree/main/docs/web-console)
+
+## Development
+
+See what is skipped (needs neither Docker nor Node):
+
+```bash
+make web-skips
+```
+
+The targets for the toolchain image are run as in [Quick start](#quick-start).
+
+The desktop console needs Go, at the version in `web/desktop/go.mod`:
+
+```bash
+make desktop-lint
+```
+
+The other desktop targets are in [the desktop engineering document](docs/desktop-shell/engineering.md).
 
 ## License
 
