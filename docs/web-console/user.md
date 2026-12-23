@@ -20,6 +20,8 @@ What you see depends on your role and on the features of the server. A page you 
 
 A button is missing when the server or your browser does not support that method. **Create an account** needs passkeys.
 
+If you reload the page, the console can ask you to sign in again. To end your session, sign out: do not rely on a reload to end it.
+
 ## Find your way
 
 - **Search**, or Ctrl K (Cmd K on a Mac), finds pages, keys, certificates, TPM policies and users. A result opens the page that lists the item, not the item itself. Only the first page of keys and certificates of each backend is searched.
@@ -35,7 +37,7 @@ A button is missing when the server or your browser does not support that method
 - **The list shows only the first page of each backend**, 25 entries by default. A key that is not in the list cannot be opened in the console, by search or by link. The count on the Dashboard includes it.
 - **Import a key**: choose **Import** and follow the steps.
 - **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why.
-- **Rotate a key**: open the key, go to **Policy** and choose **Rotate**. Earlier versions still decrypt and verify. If the key has a certificate, issue a new one: the old one still certifies the earlier version.
+- **Rotate a key**: open the key, go to **Policy** and choose **Rotate**. The key is rotated at once; the console does not ask you to confirm. Earlier versions still decrypt and verify. If the key has a certificate, issue a new one: the old one still certifies the earlier version.
 - **Delete a key**: open the key, go to **Lifecycle** and choose **Delete**. The key is deleted at once; the console does not ask you to confirm.
 - **FROST** lists the threshold key shares that the server stores. The server must have its FROST backend enabled. You can copy a group public key, check a finished signature with **Verify**, and add one participant's share with **Import**. **Import** needs the complete key package as JSON and replaces a stored key with the same ID. **Delete** acts at once, without confirmation.
 - **FROST: what does not work yet.** **Generate** fails: the server refuses the algorithm names that the page sends, and with dealer mode off it also needs a participant number that the page does not ask for. The console cannot sign with a FROST key, export its package, show a detail page for it, generate one without a dealer, or replace or refresh its shares.
@@ -94,5 +96,10 @@ A recovery code works once. After you use it, store the new one.
 | "Your browser did not send a certificate" | Install the certificate in the browser, then reload the page and pick it |
 | "This server doesn't accept a new account for this email address" | If you already have a passkey, sign in with it. Otherwise ask your administrator for an account |
 | "Sign-in is not turned on for this server" | Ask your administrator |
+| "This server doesn't accept new passkeys" | Ask your administrator to create your account |
+| "The passkey prompt was closed before your passkey was created" | Choose **Create an account** again |
+| "Cannot list backends (needs backends:list)" on Certificates | The page could not list the backends. The text after the colon says why. If it is about access, ask your administrator for `backends:list` |
+| Most pages are missing from the menu | Open **Settings**. If it says "Could not load your session", the console is already trying again. If it does not recover, sign out and sign in again, or ask your administrator |
+| A certificate is missing from the list | The console leaves out a backend whose list fails, without a message. Compare with `xkmsctl`, or ask your administrator |
 | A page is missing | Your role or the server does not have it. See **Settings** |
 | A link opens a page with an access error | Your role does not allow that page |
