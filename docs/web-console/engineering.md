@@ -91,7 +91,7 @@ Confirmation differs by action:
 | `TypedConfirm`, which asks for the exact name | Delete a password entry, platform secret, OIDC credential or SSH key; unbind an image signing key |
 | The view's own typed check | Delete a certificate or a TPM policy; revoke a certificate |
 | A dialog with **Cancel** and **Rotate**, nothing to type | Rotate the TPM policy authority. The dialog says that approvals are lost; the server signs approved policies again |
-| None: the action runs at once | Rotate or delete a key; delete a FROST key or a user; disable a user; remove a vault factor; revoke or re-approve a TPM policy or change its auto-unseal; reseal a platform secret; change a tenant's TPM mode, quotas or entitlements |
+| None: the action runs at once | Rotate or delete a key; discard FROST dealer packages; delete a FROST key or a user; disable a user; remove a vault factor; revoke or re-approve a TPM policy or change its auto-unseal; reseal a platform secret; change a tenant's TPM mode, quotas or entitlements |
 
 `App.svelte` has no permission check per route. A view opened by its address shows the server's 403 as an error.
 
@@ -164,7 +164,7 @@ The server lists keys and certificates per backend, so both lists also need `bac
 
 ## Errors
 
-- A view shows a failed read in place. Many views add **Try again**; Keys, Certificates, certificate detail, FROST, Image signing keys, Users, user detail, Tenants and tenant detail do not.
+- A view shows a failed read in place. Many views add **Try again**; Keys, key detail, Certificates, certificate detail, FROST, Image signing keys, Users, user detail, Tenants and tenant detail do not. Dashboard has **Check again** for the health status; for a failed count it says to reload the page.
 - A failed action shows in its dialog, in place, or as a toast. Deleting a key and enabling, disabling or deleting a user use a toast.
 - An unhandled rejection becomes a toast. A toast closes after 5 seconds.
 - A failed tenant read leaves the seal mark at "unknown" and does not end the session.
@@ -247,7 +247,7 @@ These tests pass with a request that the server refuses, because the mock accept
 
 - `installDefaultApiMocks` in `e2e/support/mockApi.ts` answers every call under `/api/v1`, `/xkms/v1` and `/health`. A read with no mock gets `{}`; a write with no mock gets 404. The defaults ignore the query string, so a key list without `backend` succeeds here and fails on the server. An override ignores it too, unless its path names a query; then the path and the query must both match. Install `mockOnce` and `mockError` overrides after the defaults. The default for `GET /api/v1/platform/status` has no `names`, which the Platform Secrets page reads: a test that opens that page must override it.
 - `seedAuthenticated` in `e2e/support/mockAuth.ts` signs in through a fake desktop bridge and the real `bootstrapDesktop`.
-- `sign-in.spec.ts` compares `ALL_PERMISSIONS` with the permissions in the source. Add a new permission there. It finds only literal `can("x", "y")` calls and `requires` entries, so it misses the checks in `access.ts`, `keyDetailTabs.ts`, `DashboardView.svelte`, `TpmPoliciesView.svelte` and `SigningKeysView.svelte`. `ALL_PERMISSIONS` has no `attestation_signing_keys:list`, which `nav.ts` requires; by the code, this test fails until it is added.
+- `sign-in.spec.ts` compares `ALL_PERMISSIONS` with the permissions in the source. Add a new permission there. It finds only literal `can("x", "y")` calls and `requires` entries, so it misses the checks in `access.ts`, `keyDetailTabs.ts`, `KeyDetail.svelte` (the access list), `DashboardView.svelte`, `TpmPoliciesView.svelte` and `SigningKeysView.svelte`. `ALL_PERMISSIONS` has no `attestation_signing_keys:list`, which `nav.ts` requires; by the code, this test fails until it is added.
 - The mocks prove what the console does with a response, not that the server sends it. The live tier is for that.
 
 | Variable | Default | Meaning |

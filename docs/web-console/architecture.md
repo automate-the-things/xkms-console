@@ -20,6 +20,14 @@ A Svelte 5 single-page application with no server part of its own. It is a clien
 | One API client for the whole application | One place attaches the token. The client exists before sign-in, so it asks for the token on each request |
 | Permissions come from the server | The console reads the session's permission map and never works out a role itself |
 
+## Rejected alternatives
+
+| Alternative | Reason |
+|---|---|
+| An absolute asset base of `/ui/` | The desktop window serves the assets from the root, so the paths would break there |
+| A fixed bearer token given to the API client when it is created | The sign-in screens use the client before a token exists |
+| Key agreement (ECDH) in the browser's WebCrypto | The private key must not leave the backend |
+
 ## Components
 
 | Directory in `web/app/src` | Holds |

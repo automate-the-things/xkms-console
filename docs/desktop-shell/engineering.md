@@ -62,7 +62,7 @@ The file has no version field. Saving rewrites the whole list, so fields the she
 | Error | When |
 |---|---|
 | `ConfigError` | Unknown mode, no server URL in remote mode, a standalone configuration that cannot be loaded or is invalid, a bookmark store that cannot be read or written, or a window failure. `Unwrap` gives the cause |
-| `loopback.LaunchError`, from go-xkms | The standalone engine cannot be built or started. The shell returns it as it is |
+| `loopback.LaunchError`, from go-xkms | The standalone engine cannot be built, started or stopped. The shell returns a build or start failure as it is. It only logs a stop failure, as a warning, and the exit status does not change |
 | `GUIUnavailableError` | The binary was built without the `desktop` tag |
 
 The text of a `ConfigError` is `xkms-desktop: <reason>`, followed by the cause when there is one:
