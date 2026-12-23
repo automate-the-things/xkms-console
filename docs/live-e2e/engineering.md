@@ -67,6 +67,9 @@ The script stops at the first foreground command that fails. The server runs in 
 - `tests/support/operator.ts` gives each test that registers its own new operator.
 - `tests/support/virtualAuthenticator.ts` adds a virtual passkey device through the Chrome DevTools Protocol, so the suite needs Chromium.
 - The key test depends on the permissions that the server gives a newly registered operator. That has not been confirmed against a running server.
+- `tests/key-lifecycle.spec.ts` follows an older layout. By the code, it stops after registration even with a server: a click on **Keys** in the menu opens the group and does not open the page. It also looks for **Sign** without opening the **Operations** tab, and for **Delete** on **Overview** instead of **Lifecycle**. `web/app/e2e/key-detail.spec.ts` follows the current layout, with a mocked API.
+- The two test files cover passkey registration and sign-in, and one key. Certificate sign-in and the other views have no live test.
+- `make typecheck` checks the types of these files, so it does not find a step that no longer fits the screens.
 
 ## npm scripts
 
