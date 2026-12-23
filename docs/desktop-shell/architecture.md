@@ -30,7 +30,7 @@ The window needs cgo and WebKit, so it is behind the `desktop` build tag. A bina
 | `web/app/src/stores/sdkClient.ts` | here | The console's API client; chooses its base URL and token |
 | `pkg/config`, `pkg/server/loopback` | go-xkms | Loads the server configuration, runs the engine |
 
-The shell imports those two go-xkms packages and no other. It draws no screen of its own.
+The shell imports those two go-xkms packages and no other. It does not import the go-xkms Go SDK itself. The console makes its API calls through `@go-xkms/sdk`. The shell draws no screen of its own.
 
 ## Data flow
 

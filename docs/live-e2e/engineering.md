@@ -9,17 +9,17 @@ These tests drive the console that a real xkmsd serves at `/ui/`. No API call is
 
 The suite is linted and type-checked. It does not run from this repository, for two reasons.
 
-- `CORE_SERVER_VERSION` in `scripts/core-pins.sh` is `none`, so the CI job skips it. `make e2e` does not check that value: it starts the suite, which fails for the next reason.
+- `CORE_SERVER_VERSION` in `scripts/core-pins.sh` is `none`, so the CI job skips it. The job's notice says that go-xkms publishes no server release. That is out of date: its releases carry `xkmsd-<version>-linux-amd64`. `make e2e` does not check that value: it starts the suite, which fails for the next reason.
 - `run-server.sh` needs parts of go-xkms that this repository does not have:
 
 | Needed | Used for |
 |---|---|
 | `build/docker/devcontainer/scripts/open-server-barrier.sh` | Unsealing the server, on every run |
-| The make target `build-web` and the package `cmd/xkmsd` | Building the server, when `XKMS_XKMSD_BIN` is unset |
+| The make target `build-web` and the package `cmd/xkmsd` | Building the server, when `XKMS_XKMSD_BIN` is unset. go-xkms removed `build-web` in v0.68.0-alpha, so a current go-xkms checkout does not supply it |
 
 CI installs the pinned server as `.core/server/xkmsd` and `make e2e` exports `CORE_SERVER_DIR`. `run-server.sh` does not read `CORE_SERVER_DIR`; it reads `XKMS_XKMSD_BIN`. A pin alone therefore does not make the suite run.
 
-The server binary must have the console bundle embedded. The bundle is compiled in, not read at run time.
+The server binary must have the console bundle embedded. The bundle is compiled in, not read at run time. A released xkmsd embeds the bundle committed in go-xkms, so a run against it tests that bundle and not the console in this checkout.
 
 ## Configuration
 
@@ -27,7 +27,7 @@ Read by `run-server.sh`:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `XKMS_XKMSD_BIN` | unset: the script builds one | The xkmsd binary to run |
+| `XKMS_XKMSD_BIN` | unset: the script builds one | The xkmsd binary to run. A relative path starts at `test/integration/web` |
 | `XKMS_SKIP_WEB_BUILD` | unset | `1` skips `make build-web` when `web/dist/index.html` exists. Read only when the script builds the server |
 | `XKMS_TEST_SO_PIN` | a fixed test value | The security officer PIN of the throwaway server |
 
@@ -36,12 +36,18 @@ The server's settings are in [config.yaml](../../test/integration/web/config.yam
 ## Run order
 
 1. Playwright starts `run-server.sh`. It waits up to 180 seconds for `/health`.
-2. The script deletes the data of the last run under `.runtime/`.
+2. When `XKMS_XKMSD_BIN` is unset, the script first runs `make build-web`, unless `XKMS_SKIP_WEB_BUILD` skips it, and then builds the server. This needs Node and npm for the bundle, and Go and a C compiler for the server. The script then deletes the data of the last run under `.runtime/`.
 3. `xkmsd init` creates the barrier, the administrator credential and the TLS certificate. The PIN is passed in the environment, not in the configuration file.
 4. The server starts sealed, and the script unseals it.
 5. The tests run with one worker and no retry.
 
 Playwright never reuses a running server, so each run starts from empty state.
+
+## Output and errors
+
+Playwright writes `test-results/` and an HTML report in `playwright-report/`, both ignored by git. A failed test leaves a screenshot. No trace is recorded: it is set for the first retry, and there are no retries.
+
+The script stops at the first foreground command that fails. The server runs in the background, so its failure shows when the unseal step fails. If the script exits early, or `/health` does not answer within 180 seconds, build time included, Playwright stops and no test runs.
 
 ## Tests
 

@@ -30,7 +30,7 @@ The root `Makefile` sets the variables of `build/web.mk`, which is a shared temp
 
 | Unit | Kind | Name | State |
 |---|---|---|---|
-| `web/app` | GUI unit | `xkms-console` | skipped: `core-sdk-unpublished`. The pinned go-xkms release, v0.67.0-alpha, has neither npm package. Later releases have `@go-xkms/sdk`; none has `@go-xkms/svelte-auth` |
+| `web/app` | GUI unit | `xkms-console` | skipped: `core-sdk-unpublished`. The pinned go-xkms release, v0.67.0-alpha, has neither npm package. Releases from v0.69.0-alpha on have `@go-xkms/sdk`; none has `@go-xkms/svelte-auth` |
 | `test/integration/web` | test unit | `xkms-console-e2e` | `deps`, `lint` and `typecheck` run; `e2e` is skipped in CI while `CORE_SERVER_VERSION` is `none`. `make e2e` itself does not check that value, and fails |
 
 While `web/app` is skipped, `make test` and `make build` do nothing, print no notice and exit 0. A green run says nothing about `web/app`.
@@ -39,7 +39,7 @@ While `web/app` is skipped, `make test` and `make build` do nothing, print no no
 
 - No Node needed: `make web-check`, `web-name`, `web-skips`, `web-assets VERSION=<v>`, `toolchain-hash`, `toolchain-image`.
 - `make docker-build-toolchain` builds the toolchain image.
-- In the toolchain image: `make deps`, `lock`, `lint`, `typecheck`, `test`, `build`, `e2e`, `dist`. Use `scripts/in-toolchain-image.sh "$(make -s toolchain-image)" <command>`; `deps`, `lock` and `e2e` also need `IN_IMAGE_NETWORK=bridge`. The script works on a copy: files written there, a new lock file included, do not come back.
+- In the toolchain image: `make deps`, `lock`, `lint`, `typecheck`, `test`, `build`, `e2e`, `dist`. Use `scripts/in-toolchain-image.sh "$(make -s toolchain-image)" <command>`; `deps`, `lock` and `e2e` also need `IN_IMAGE_NETWORK=bridge`. The script works on a copy: files written there, a new lock file included, do not come back. So run `deps` in the same command as a target that needs the packages, for example `make deps typecheck`.
 - With Go installed, outside CI: `make desktop-lint`, `desktop-test`, `desktop-build`, `desktop-build-gui` (cgo and WebKitGTK 4.1). All but `desktop-lint` first run `desktop-stage`, which copies `web/app/dist` into place and fails without it.
 
 ## Hazards
