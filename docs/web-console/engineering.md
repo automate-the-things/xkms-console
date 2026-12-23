@@ -1,0 +1,173 @@
+# Web console: engineering
+
+> **Status: NORMATIVE** · Scope: `web/app` routing, session, gating, views and tests · Last verified: 2026-12-23
+> Conflicts with this document are defects. Fix them here first.
+
+Design and consumed API: [architecture.md](architecture.md). Paths below are under `web/app/`.
+
+## Scripts
+
+| Script | Runs |
+|---|---|
+| `npm run dev` | The Vite development server on port 5174 |
+| `npm run lint` | The self-containment check |
+| `npm run typecheck` | `svelte-check`; a warning fails |
+| `npm run test` | Vitest with coverage |
+| `npm run build` | The bundle, in `dist/` |
+| `npm run e2e` | Playwright against the mocked API |
+| `npm run preview` | The built bundle |
+
+**`web/app` is not built or tested today.** `make deps`, `lint`, `typecheck`, `test`, `build` and `e2e` skip it, and so do the CI jobs, which run those targets. They succeed without it, so a green CI run says nothing about its types, tests or bundle. `npm ci` cannot install it yet either: from a clean checkout, only `npm run lint` runs. See [Skips](../standalone-build/engineering.md#skips) for the reason and what ends it.
+
+`XKMS_DEV_API` sets the xkmsd that the development server forwards to. The default is `https://localhost:8443`, and its certificate is not checked.
+
+## Routing
+
+`src/stores/router.svelte.ts` exports `parseHash`, `routerStore` and `navigateTo`. `staticRoutes` is the table of fixed routes. An unknown route shows "Not found".
+
+| Area | Routes |
+|---|---|
+| Signed out | `/login`, `/register` |
+| Overview | `/`, `/dashboard` |
+| Keys | `/keys`, `/keys/<id>[/<tab>[/<operation>]]`, `/frost`, `/signing-keys` |
+| Certificates | `/certs` (also `/certificates`), `/certs/<id>[/overview\|chain\|export][?backend=<id>]`, `/ca` |
+| Devices | `/tpm/policies` |
+| Secrets | `/passwords`, `/platform`, `/oidc/credentials` |
+| SSH | `/ssh` |
+| Access | `/users`, `/users/<id>[/<tab>]`, `/tenants`, `/tenants/<id>[/<tab>]` |
+| System | `/backends`, `/pin`, `/piv`, `/settings` |
+
+- `parseKeyDetailPath` in `src/lib/keyDetailTabs.ts` reads key routes. The older forms `/keys/<id>/<operation>`, `/keys/<id>/rotate` and `/keys/<id>/delete` redirect.
+- `parseDetailPath` in `src/lib/access.ts` reads user and tenant routes, and `detailPath` writes them.
+
+## Session and permissions
+
+`src/stores/session.svelte.ts`:
+
+| Function | Contract |
+|---|---|
+| `loadSession()` | Reads `auth.me()` into `sessionStore` |
+| `can(resource, action)` | True only when `permissions["<resource>:<action>"]` is `true`. False without a session |
+| `hasCapability(name)` | Whether the server offers a feature |
+| `sessionTenant()` | The identity's tenant, or undefined |
+| `clearSession()` | Forgets the session, at sign-out |
+
+The ways to gate:
+
+| Gate | Use | Effect |
+|---|---|---|
+| `itemVisible` in `src/lib/nav.ts` | Menu items | Hidden unless both the permission and the capability pass |
+| `GatedButton` | Actions on Passwords, Platform secrets, OIDC credentials and SSH | Disabled, with the reason in its title and for screen readers. TPM policies, Certificate authority and PIN do the same with their own code. Certificate detail replaces Delete with the reason as text |
+| `can()` around the control | Actions on Keys, Key detail, FROST, Image signing keys and Users | The control is left out |
+| `src/lib/access.ts` | User and tenant detail | The tab or action is disabled, with a reason |
+| `src/lib/keyDetailTabs.ts` | Key detail | A tab is hidden. An operation is disabled, with a reason |
+
+Confirmation differs by action:
+
+| Confirmation | Actions |
+|---|---|
+| `TypedConfirm`, which asks for the exact name | Delete a password entry, platform secret, OIDC credential or SSH key; unbind an image signing key |
+| The view's own typed check | Delete a certificate or a TPM policy; revoke a certificate |
+| None: the action runs at once | Delete a key, a FROST key or a user; remove a vault factor; revoke a TPM policy |
+
+`App.svelte` has no permission check per route. A view opened by its address shows the server's 403 as an error.
+
+## Views by area
+
+"Shown with" is what the menu item needs: a permission as `resource:action`, or a server capability.
+
+| View | Shown with | Actions and their permissions |
+|---|---|---|
+| Dashboard | always | Shows health, version, and clustered or standalone. The backend count needs `backends:list`; the key and certificate counts need that and `keys:list` or `certs:list`. With no keys, it shows a **Generate a key** link, disabled without `keys:create` |
+| Keys | `keys:list` | Generate needs `keys:create`, import needs `keys:import` |
+| Key detail | `keys:list` | See [Key detail](#key-detail) |
+| FROST | `keys:list`, capability `frost` | `keys:create`, `keys:import`, `keys:verify`, `keys:delete` |
+| Image signing keys | `attestation_signing_keys:list` | `attestation_signing_keys:bind`, `get` |
+| Certificates, certificate detail | `certs:list` | Delete needs `certs:revoke` |
+| Certificate authority | capability `ca` | `certs:read`, `issue`, `revoke` |
+| TPM policies | capability `tpm_policies` | `tpm_policy:get`, `create`, `update`, `verify`, `rotate`, `revoke`, `delete`; binding a key needs `keys:create` |
+| Passwords | `passwords:read`, capability `passwords` | `passwords:write`, `delete` |
+| Platform secrets | capability `platform` | Store `keys:create`, reveal `keys:get`, reseal `keys:update`, delete `keys:delete` |
+| OIDC credentials | `oidc_credentials:list`, capability `oidc_credentials` | `oidc_credentials:create`, `update`, `token`, `delete` |
+| SSH | `ssh:read`, capability `ssh` | `ssh:write`, `delete` |
+| Users, user detail | `users:list` | `users:create`, `read`, `enable`, `disable`, `delete`. Binding a certificate needs `users:update` |
+| Tenants, tenant detail | `tenants:list`, capability `tenants` | `tenants:set_quotas`, `set_entitlements`, `set_tpm_mode`. **+ Create** has no gate; the server refuses it |
+| Backends | `backends:list` | Details need `backends:read` |
+| PIN | `pin:read` | `pin:write` |
+| PIV | `piv:read` | None. Without `backends:list` the operator types the backend name |
+| Settings | always | None |
+
+### Key detail
+
+| Tab | Needs |
+|---|---|
+| Overview | nothing more |
+| Versions, Activity | `keys:list` |
+| Policy | nothing more; **Rotate** needs `keys:rotate` |
+| Operations | nothing more; see below |
+| Public key | `keys:get`; hidden for a symmetric key |
+| Lifecycle | `keys:delete` |
+
+| Operation | Permission | Key types |
+|---|---|---|
+| Sign, Verify | `keys:sign`, `keys:verify` | `rsa`, `ecdsa`, `ed25519` |
+| Encrypt | `keys:encrypt` | `symmetric`, `rsa` |
+| Decrypt | `keys:decrypt` | `symmetric` |
+| Wrap | `keys:wrap` | all |
+| Derive | `keys:derive` | `ecdsa` |
+| Transfer | not checked by the console | all |
+| Attestation | not checked by the console; raw key material export on this panel needs `keys:export` | all |
+
+The state of the current version also counts. A disabled version can still verify and nothing else. A retired version runs nothing.
+
+### Tenant detail
+
+Overview, Quotas and Entitlements need the capability `tenants`, and `tenants:read` for the identity's own tenant or `tenants:read:cross` for another. The TPM tab needs `tenants:read`, the capability `tpm_policies`, and an identity of the system tenant; so does changing the mode, with `tenants:set_tpm_mode`. An identity with no tenant counts as the system tenant.
+
+### Lists across backends
+
+The server lists keys and certificates per backend, so both lists also need `backends:list`.
+
+- Certificates: `src/lib/certList.ts` reads every page of each backend. One failing backend is left out; when all fail, the view shows the error.
+- Keys: `KeysView.svelte` makes one list call per backend and does not follow pages. One failing backend fails the whole list.
+
+### Search
+
+`src/lib/search.ts` finds pages, keys, certificates, TPM policies and users. It reads only the lists that the session may open. Keys and certificates also need `backends:list`, and only the first page of each backend is searched.
+
+## Sign-in
+
+`loadSignInOptions` in `src/lib/signin.ts` offers a method when the credential provider and the server both have it. The server's flags are `webauthn_enabled` and `piv_login_enabled`. A flag that cannot be read counts as on, so a failed check does not lock the operator out. When the browser has no WebAuthn, the passkey button is not offered.
+
+## Errors
+
+- A view shows a failed read in place. Many views add **Try again**; Keys, Certificates, FROST, Users and Tenants do not.
+- A failed action shows in its dialog, in place, or as a toast. Deleting a key and enabling, disabling or deleting a user use a toast.
+- An unhandled rejection becomes a toast. A toast closes after 5 seconds.
+- A failed tenant read leaves the seal mark at "unknown" and does not end the session.
+- Sign-out always clears the local session, even when the server call fails.
+
+## Tests
+
+No make target and no CI job runs the first two tiers while `web/app` is skipped. The CI job for the live tier is skipped too, until go-xkms publishes a server.
+
+| Tier | Where | Needs |
+|---|---|---|
+| Unit | `test/*.test.ts`, Vitest with jsdom | Installed packages. The bundle and lock file tests have conditions, listed under [Skips](../standalone-build/engineering.md#skips) |
+| Mocked API | `e2e/*.spec.ts`, Playwright with Chromium | Installed packages and the browser. It starts a Vite server on port 5180, or uses one that already runs there |
+| Live server | [live-e2e](../live-e2e/engineering.md) | A running xkmsd |
+
+Coverage floors are 90 percent for statements, lines and functions, and 80 percent for branches. Branches are lower because the Svelte compiler adds branches that no source line has. `src/main.ts` and type files are not counted.
+
+### Mocked API tier
+
+- `installDefaultApiMocks` in `e2e/support/mockApi.ts` answers every call under `/api/v1`, `/xkms/v1` and `/health`. A read with no mock gets `{}`; a write with no mock gets 404. Install `mockOnce` and `mockError` overrides after the defaults.
+- `seedAuthenticated` in `e2e/support/mockAuth.ts` signs in through a fake desktop bridge and the real `bootstrapDesktop`.
+- `sign-in.spec.ts` compares `ALL_PERMISSIONS` with the permissions in the source. Add a new permission there. It finds only literal `can("x", "y")` calls and `requires` entries, so it misses the checks in `access.ts`, `keyDetailTabs.ts`, `TpmPoliciesView.svelte` and `SigningKeysView.svelte`. `ALL_PERMISSIONS` has no `attestation_signing_keys:list`, which `nav.ts` requires; by the code, this test fails until it is added.
+- The mocks prove what the console does with a response, not that the server sends it. The live tier is for that.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BASE_URL` | unset | Uses this console and starts no server |
+| `PW_WORKERS` | `4` | Parallel workers outside CI |
+| `CI` | unset | One worker, two retries, and `test.only` is an error |

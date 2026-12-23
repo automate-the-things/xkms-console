@@ -1,0 +1,80 @@
+# Desktop shell: engineering
+
+> **Status: NORMATIVE** · Scope: `web/desktop` and its make targets · Last verified: 2026-12-23
+> Conflicts with this document are defects. Fix them here first.
+
+Design: [architecture.md](architecture.md).
+
+## Build
+
+The module is `github.com/jeremyhahn/go-xkms/web/desktop`. `web/desktop/go.mod` pins Go 1.27.4, go-xkms v0.67.0-alpha and Wails v2.17.1. The targets set `GOWORK=off`, so a parent `go.work` has no effect. CI runs none of them.
+
+| Target | Needs | Result |
+|---|---|---|
+| `make desktop-lint` | Go | `gofmt` on every Go file of the module; `go vet` on the root package only, without build tags. Needs no bundle |
+| `make desktop-stage` | `web/app/dist` | Replaces `web/dist` and `web/desktop/frontend/dist` with a copy of the bundle |
+| `make desktop-test` | the bundle, Go, a C compiler for the race detector | `go test -race ./...` |
+| `make desktop-build` | the bundle, Go | `bin/xkms-console`, without a window. The binary does not embed the bundle |
+| `make desktop-build-gui` | the bundle, Go, cgo, WebKitGTK 4.1 | `bin/xkms-console`, with the window and the bundle. Tags: `desktop production webkit2_41` |
+
+The last three run `desktop-stage` first. It fails when `web/app/dist/index.html` is missing. `npm run build` in `web/app` makes that file, and it needs both go-xkms npm packages, so these targets cannot run from published packages yet. See [Skips](../standalone-build/engineering.md#skips).
+
+`web/dist` is where go-xkms embeds the same bundle in xkmsd. Both directories are ignored by git.
+
+All three tags are needed. Without `production`, Wails returns an error at start. Without `webkit2_41`, it links WebKitGTK 4.0.
+
+`go vet` leaves out the `frontend` package, because its `//go:embed all:dist` does not compile without a bundle. It also leaves out `gui_enabled.go`, which needs the `desktop` tag. No target vets either one.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `XKMS_DESKTOP_MODE` | `remote` when `XKMS_SERVER_URL` is set, else `standalone` | `remote` or `standalone`; any other value is an error |
+| `XKMS_SERVER_URL` | the first saved bookmark | Base URL, in remote mode |
+| `XKMS_CONFIG` | `/etc/xkms/xkmsd.yaml` | xkmsd configuration file, in standalone mode |
+
+An empty variable counts as unset. There are no command-line flags.
+
+In standalone mode go-xkms loads the file as xkmsd does: `XKMS_` variables for xkmsd settings override the file, and the result must pass xkmsd's validation. The shell's engine then serves REST only, on `127.0.0.1` and a free port, whatever host, port and protocols the file sets.
+
+## Bridge
+
+`gui_enabled.go` binds one object. The console finds it as `window.go.main.bridge`.
+
+| Method | Returns | Behaviour |
+|---|---|---|
+| `GetConnection()` | JSON text: `mode`, `base_url`, and `token` when there is one | `{}` when encoding fails |
+| `ListBookmarks()` | A list of `name` and `base_url` | An empty list when the file cannot be read or decoded |
+| `SaveBookmark(name, baseURL)` | An error or nothing | Replaces the bookmark with that name, or adds one |
+
+`bootstrapDesktop()` in `web/app/src/lib/desktop.ts` does nothing without the Wails runtime or the bridge, or when `GetConnection()` fails or returns invalid JSON. It returns `true` only when it set up a standalone session.
+
+## Persistence
+
+Bookmarks are a JSON list in `xkms-desktop/bookmarks.json` under the user configuration directory (`$XDG_CONFIG_HOME` on Linux). The shell creates the directory with mode `0700`, on read as well as on save, and the file with mode `0600`. It does not change the mode of a directory or file that already exists. A missing or empty file is an empty list.
+
+## Errors
+
+| Error | When |
+|---|---|
+| `ConfigError` | Unknown mode, no server URL in remote mode, a standalone configuration that cannot be loaded or is invalid, a bookmark store that cannot be read or written, or a window failure. `Unwrap` gives the cause |
+| `loopback.LaunchError`, from go-xkms | The standalone engine cannot be built or started. The shell returns it as it is |
+| `GUIUnavailableError` | The binary was built without the `desktop` tag |
+
+`run` logs the error and `main` exits with status 1. An engine that fails to start stops the program; there is no fallback to another mode.
+
+## Invariants
+
+- The engine is stopped on every way out of `run`, a window failure included. `run` returns its error and only `main` calls `os.Exit`, because `os.Exit` skips deferred calls.
+- The log line for a connection has the mode and base URL, never the token.
+
+## Observability
+
+Text logs go to standard error: the mode and base URL chosen, `xKMS desktop started`, and any failure to connect, to run the window or to stop the engine. go-xkms adds its launch line, `loopback engine launched`, to the same log. The engine's server has its own logger, which writes to standard output.
+
+## Tests
+
+- `connection_test.go`, `main_test.go` and `gui_disabled_test.go` run without a window. `resolveConnectionFn` and `runGUIFn` are the seams that let `main_test.go` check the shutdown order.
+- The tests in `frontend/` read the staged bundle and look for text from current screens. A bundle that lacks that text fails.
+- The bridge methods in `gui_enabled.go` are not compiled by `make desktop-test`, which sets no build tag. `web/app/test/store_desktop.test.ts` covers the console's side of the bridge, and `web/app/test/store_sdkclient.test.ts` the choice of base URL and token. CI skips `web/app`, so it runs neither.
+- No test checks which base URL the client uses after `setupAuth()` and `bootstrapDesktop()` run in the order of `main.ts`. The mock-API browser tests run that order with an empty `base_url`. No test covers a successful standalone launch from the shell.

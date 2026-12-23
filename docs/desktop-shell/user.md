@@ -1,0 +1,56 @@
+# Desktop console: user guide
+
+> **Status: NORMATIVE** · Scope: starting and connecting the desktop console · Last verified: 2026-12-23
+> Conflicts with this document are defects. Fix them here first.
+
+The desktop console shows the same screens as the [web console](../web-console/user.md), in its own window. There is no release yet: you need a binary built with `make desktop-build-gui`. Read the known gap in [Troubleshooting](#troubleshooting) first.
+
+## Before you start
+
+- Linux with WebKitGTK 4.1.
+- One of these: the address of an xkmsd server, or an xkmsd configuration file on this machine.
+
+## Connect to a server
+
+```bash
+XKMS_SERVER_URL=https://kms.example.com <install-dir>/xkms-console
+```
+
+To save the address, create the directory `$XDG_CONFIG_HOME/xkms-desktop` (usually `~/.config/xkms-desktop`) if it is missing, and write a file `bookmarks.json` in it:
+
+```json
+[{ "name": "production", "base_url": "https://kms.example.com" }]
+```
+
+To keep the list private, run `chmod 600` on the file. The application does not do that for a file you made yourself.
+
+Then start in remote mode, with `XKMS_SERVER_URL` not set. The first entry is used:
+
+```bash
+XKMS_DESKTOP_MODE=remote <install-dir>/xkms-console
+```
+
+## Use it without a server
+
+Leave `XKMS_SERVER_URL` and `XKMS_DESKTOP_MODE` unset:
+
+```bash
+XKMS_CONFIG=<install-dir>/xkmsd.yaml <install-dir>/xkms-console
+```
+
+The key service runs inside the application and stops when you close the window. You do not sign in; the sign-in screen can show for a moment at start. Without `XKMS_CONFIG` it reads `/etc/xkms/xkmsd.yaml`.
+
+To change the connection, close the window and start again.
+
+## Troubleshooting
+
+Messages are printed in the terminal.
+
+| Message or problem | What to do |
+|---|---|
+| `remote mode requires XKMS_SERVER_URL or a saved bookmark` | Set `XKMS_SERVER_URL`, or add a bookmark |
+| `unknown XKMS_DESKTOP_MODE` | Use `remote` or `standalone` |
+| `load standalone config` | Check that the file in `XKMS_CONFIG` exists, that you can read it and that it is a valid xkmsd configuration. The rest of the message says which |
+| A message with `loopback:` | The key service inside the application could not start or stop. The rest of the message gives the cause |
+| `GUI support not compiled` | The binary has no window. Build it with `make desktop-build-gui` |
+| The window opens but no screen can load data | A possible defect, not confirmed: the console may not use the address it was given, or the window may be blocked from calling the server. Use the web console instead |
