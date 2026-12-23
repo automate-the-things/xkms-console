@@ -28,7 +28,7 @@ A Svelte 5 single-page application with no server part of its own. It is a clien
 | `stores/` | Router, session, API client, tenant, theme, toasts |
 | `lib/` | Logic without a screen: navigation rules, tabs, sign-in options, search, vault, formats |
 | `components/` | The shell, dialogs, tables, gated controls; `components/keys/` has the key operation panels |
-| `views/` | One file per screen |
+| `views/` | One file per screen, except key detail, which is `components/KeyDetail.svelte` |
 
 go-xkms owns the API, the SDK client, token storage and renewal, and the passkey and certificate ceremonies.
 
@@ -55,6 +55,7 @@ In a browser the API is at the page's own origin. In the desktop window it shoul
 | `getValidAccessToken`, `readRefreshToken` | The bearer token, and sign-out |
 | `BrowserCredentialProvider` | Passkey and certificate ceremonies |
 | `isNetworkFailure`, `isUserDeclined` | Sorting sign-in failures |
+| `AuthContext`, `AuthTokens` | Types |
 
 `@go-xkms/sdk`: `XkmsClient`, `XkmsApiError`, `isWailsRuntime`, `pcrBranch`, the vault helpers `enrollVaultPasskey`, `unlockVaultPasskey`, `keyFactorFingerprints` and `unlockWithXkey`, and the request and response types.
 
@@ -71,7 +72,7 @@ The console names SDK methods, not request paths. These are all the methods it c
 | `keys` | `list`, `versions.list`, `generate`, `importParams`, `import`, `rotate`, `delete`, `sign`, `verify`, `encrypt`, `encryptAsym`, `decrypt`, `wrap`, `wrapById`, `unwrapById`, `deriveECDH`, `export`, `exportMaterial`, `copy`, `attest` |
 | `certs` | `list`, `get`, `getChain`, `tlsBundle`, `delete` |
 | `ca` | `certificate`, `bundle`, `issue`, `signCSR`, `revoke`, `isRevoked`, `generateCRL` |
-| `frost` | `listKeys`, `generateKey`, `importKey`, `deleteKey`, `verify` |
+| `frost` | `listKeys`, `generateKey`, `importKey`, `deleteKey`, `verify`. Not called: `getKey`, `generateNonces`, `signRound`, `aggregate` |
 | `signingKeys` | `list`, `set`, `resolve`, `delete` |
 | `tpmPolicies` | `list`, `get`, `create`, `update`, `setDescription`, `setAutoUnseal`, `verify`, `objects`, `rotateAuthority`, `revoke`, `delete` |
 | `passwords` | `status`, `unlock`, `lock`, `list`, `get`, `add`, `delete`, `vaultStatus`, `vaultEnroll`, `vaultRotate`, `vaultRemoveFactor`, `vaultRecover` |

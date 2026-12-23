@@ -24,6 +24,7 @@ A button is missing when the server or your browser does not support that method
 
 - **Search**, or Ctrl K (Cmd K on a Mac), finds pages, keys, certificates, TPM policies and users.
 - The lock in the top bar shows whether the tenant's storage is sealed, unsealed or unknown.
+- **Dashboard** opens first. It shows whether the service is healthy, its version, and how many keys, certificates and backends you can list.
 - The tenant list appears when you can see more than one tenant. It changes the lock only, not the data on the pages.
 - **Toggle theme** changes between dark and light. At first the console follows your system.
 
@@ -34,7 +35,8 @@ A button is missing when the server or your browser does not support that method
 - **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why.
 - **Rotate a key**: open the key, go to **Policy** and choose **Rotate**. Earlier versions still decrypt and verify.
 - **Delete a key**: open the key, go to **Lifecycle** and choose **Delete**. The key is deleted at once; the console does not ask you to confirm.
-- **FROST** holds threshold signing keys. Dealer packages contain secret shares: copy each one to its participant before you choose **Discard** or reload the page. **Delete** in the FROST list also acts at once.
+- **FROST** lists the threshold key shares that the server stores. The server must have its FROST backend enabled. You can copy a group public key, check a finished signature with **Verify**, and add one participant's share with **Import**. **Import** needs the complete key package as JSON and replaces a stored key with the same ID. **Delete** acts at once, without confirmation.
+- **FROST: what does not work yet.** **Generate** fails: the server refuses the algorithm names that the page sends, and with dealer mode off it also needs a participant number that the page does not ask for. The console cannot sign with a FROST key, export its package, show a detail page for it, generate one without a dealer, or replace or refresh its shares.
 - **Image signing keys** sets which key signs a repository. **Resolve** shows the key for a repository name.
 
 ## Certificates
@@ -45,7 +47,7 @@ A button is missing when the server or your browser does not support that method
 
 ## TPM policies
 
-A policy sets the conditions for using a key: PCR values, an object password, a TPM locality. Choose **Create policy**, then **Bind key** to make a key that follows it. **Verify** checks a policy. To delete one, type its name.
+A policy sets the conditions for using a key: PCR values, an object password, a TPM locality. Choose **Create policy**, then **Bind key** to make a key that follows it. **Verify** checks a policy. To delete one, type its name. Rotating the policy authority makes every existing approval invalid.
 
 ## Secrets
 

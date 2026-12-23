@@ -13,6 +13,7 @@ Design: [architecture.md](architecture.md).
 | `WEB_UNITS` | `web/app:xkms-console` | GUI units, as `<directory>:<name>` |
 | `WEB_TEST_UNITS` | `test/integration/web:xkms-console-e2e` | Test units |
 | `WEB_SKIP.xkms-console` | `core-sdk-unpublished` | Skips the unit, with its reason |
+| `DIST_DIR` | `dist`, the default of `build/web.mk` | Build output directory inside each GUI unit |
 
 `build/web.mk` is a verbatim template. Set variables in the `Makefile`; do not edit the template.
 
@@ -31,6 +32,8 @@ Design: [architecture.md](architecture.md).
 The hash covers the Dockerfile, `scripts/tool-pins.sh`, `scripts/install-trivy.sh` and `.trivy-version`.
 
 ## Targets that run in the toolchain image
+
+`scripts/in-toolchain-image.sh` keeps Go build caches in named Docker volumes between runs. `CI_CACHE=off` uses none.
 
 Each target runs for every unit that is not skipped.
 
@@ -117,6 +120,8 @@ The `lint` script of each unit runs it. The `lint` script of `test/integration/w
 | `ci-gate`, shown as `CI Gate` | Fails unless every job above succeeded | no |
 
 [toolchain-image.yml](../../.github/workflows/toolchain-image.yml) publishes the image to ghcr.io on a push to `main`, when no image with that hash is there. [release.yml](../../.github/workflows/release.yml) builds a `v<version>` tag whose commit is on `main`, compares the files with `make web-assets`, and creates the GitHub release.
+
+[code-review.yml](../../.github/workflows/code-review.yml) reviews pull requests. [code-review-claude.yml](../../.github/workflows/code-review-claude.yml) is started by hand for a head that the first review could not cover. [failure-issue.yml](../../.github/workflows/failure-issue.yml) opens an issue for a failed run of a workflow that calls it.
 
 The image is scanned before it is published, and a critical or high finding that has a fix stops it. `scripts/npm-tar-exception.json` excepts the findings in the `tar` package that npm bundles. `scripts/trivy-npm-tar-exception.py` fails the scan once an npm release requires a fixed `tar`.
 
