@@ -93,7 +93,7 @@ An empty variable counts as unset. Details are in [its document](docs/desktop-sh
 | `BASE_URL` | An already running console for the mocked browser tests | none, the tests use a development server on port 5180 and start it if needed | no | environment |
 | `PW_WORKERS` | Parallel workers of the mocked browser tests; ignored when `CI` is set, which gives 1 | `4` | no | environment |
 
-`scripts/in-toolchain-image.sh` reads more variables, for the limits, user and caches of the container. None is required; they are in [the build document](docs/standalone-build/engineering.md#targets-that-run-in-the-toolchain-image).
+`scripts/in-toolchain-image.sh` reads more variables, for the limits, user, caches and proxies of the container. None is required; they are in [the build document](docs/standalone-build/engineering.md#targets-that-run-in-the-toolchain-image).
 
 ## Documentation
 
@@ -124,4 +124,4 @@ The other desktop targets are in [the desktop engineering document](docs/desktop
 
 ## License
 
-AGPL-3.0. See [LICENSE](LICENSE).
+xkms-console is dual-licensed: the GNU Affero General Public License v3.0 (AGPL-3.0, see [LICENSE](LICENSE)), or a commercial license from Automate The Things, LLC (see [LICENSE-COMMERCIAL.md](LICENSE-COMMERCIAL.md)). [NOTICE](NOTICE) lists the third-party components.

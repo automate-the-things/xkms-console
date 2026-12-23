@@ -36,7 +36,7 @@ The server's settings are in [config.yaml](../../test/integration/web/config.yam
 ## Run order
 
 1. Playwright starts `run-server.sh`. It waits up to 180 seconds for `/health`.
-2. When `XKMS_XKMSD_BIN` is unset, the script first runs `make build-web`, unless `XKMS_SKIP_WEB_BUILD` skips it, and then builds the server. This needs Node and npm for the bundle, and Go and a C compiler for the server. The script then deletes the data of the last run under `.runtime/`.
+2. When `XKMS_XKMSD_BIN` is unset, the script first runs `make build-web`, unless `XKMS_SKIP_WEB_BUILD` skips it, and then builds the server. This needs Node and npm for the bundle, and Go and a C compiler for the server. The toolchain image installs neither Go nor a C compiler by name, so a run there needs `XKMS_XKMSD_BIN`, set inside the command: `scripts/in-toolchain-image.sh` does not pass it on. The script then deletes the data of the last run under `.runtime/`.
 3. `xkmsd init` creates the barrier, the administrator credential and the TLS certificate. The PIN is passed in the environment, not in the configuration file.
 4. The server starts sealed, and the script unseals it.
 5. The tests run with one worker and no retry. Each has 60 seconds.
@@ -50,6 +50,8 @@ The server's settings are in [config.yaml](../../test/integration/web/config.yam
 ## Output and errors
 
 Playwright writes `test-results/` and an HTML report in `playwright-report/`, both ignored by git. A failed test leaves a screenshot. No trace is recorded: it is set for the first retry, and there are no retries.
+
+`scripts/in-toolchain-image.sh` works on a copy, so these files do not come back from it. The CI job runs through that script and uploads nothing. Only the printed output remains.
 
 Playwright shows the output of the script and the server in its own output. The script's own lines start with `[run-server]`. The server logs JSON at `info`.
 

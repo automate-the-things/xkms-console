@@ -8,7 +8,7 @@
 - The address of the console, from your administrator. The server has it at `/ui/`, for example `https://kms.example.com/ui/`.
 - A passkey, or a certificate that your administrator enrolled.
 
-What you see depends on your role and on the features of the server. A page you cannot use is missing from the menu. An action you cannot use is missing or disabled; most disabled ones say why in a tooltip.
+What you see depends on your role and on the features of the server. Most pages you cannot use are missing from the menu. **Certificate Authority**, **TPM Policies** and **Platform Secrets** depend on the server only, so they can be there when your role cannot use them. Most actions you cannot use are missing or disabled, and most disabled ones say why in a tooltip. If you can still choose one, the server refuses it and the page shows the error.
 
 ## Sign in
 
@@ -36,7 +36,8 @@ If you reload the page, the console can ask you to sign in again. To end your se
 - **Same key ID on two backends**: the console always opens the first one, whichever row you choose. Check the backend on the key page before you rotate or delete. Use `xkmsctl` with `--backend` for the other key.
 - **The list shows only the first page of each backend**, 25 entries by default. A key that is not in the list cannot be opened in the console, by search or by link. The count on the Dashboard includes it.
 - **Import a key**: choose **Import** and follow the steps.
-- **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why.
+- **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why. **Transfer** and **Attestation** are the exception: they open whatever your role or the key type, and show the server's error after you try.
+- **Export raw key material**: under **Operations**, **Attestation**, choose **Export material**. The key appears as plain text on the page. This works only for an exportable symmetric key on a backend that allows it, and the section is missing without `keys:export`. To move a key, prefer the wrapped export under **Transfer**.
 - **Rotate a key**: open the key, go to **Policy** and choose **Rotate**. The key is rotated at once; the console does not ask you to confirm. Earlier versions still decrypt and verify. If the key has a certificate, issue a new one: the old one still certifies the earlier version.
 - **Delete a key**: open the key, go to **Lifecycle** and choose **Delete**. The key is deleted at once; the console does not ask you to confirm.
 - **FROST** lists the threshold key shares that the server stores. The server must have its FROST backend enabled. You can copy a group public key, check a finished signature with **Verify**, and add one participant's share with **Import**. **Import** needs the complete key package as JSON and replaces a stored key with the same ID. **Delete** acts at once, without confirmation.
@@ -46,7 +47,7 @@ If you reload the page, the console can ask you to sign in again. To end your se
 ## Certificates
 
 - **Certificates** lists them. Open one to see its chain, download it as PEM or as a TLS bundle, or delete it.
-- **Certificate Authority** issues a certificate, signs a certificate request, revokes by serial number, and downloads the CA chain and the revocation list. To revoke, type the serial number again.
+- **Certificate Authority** issues a certificate, signs a certificate request, revokes by serial number, and downloads the CA chain and the revocation list. To revoke, type the serial number again. **Check status** says whether a serial number is revoked; it needs `certs:read`.
 - **Issue** gives you the certificate only, not a private key, although the page says that the key is returned. If you hold the key, use **Sign CSR**.
 
 ## TPM policies
@@ -77,7 +78,7 @@ A recovery code works once. After you use it, store the new one.
 - **Users** enables, disables and deletes users. **Disable** and **Delete** act at once; the console does not ask you to confirm. **Creating a user fails today**: the server requires an email address, and the page has no field for one. Use `xkmsctl user register <username> --email <address>` instead. It creates a pending account and shows an activation link once. Send the link to the user.
 - Open a user to see the roles and passkeys, and to bind a certificate. A binding needs an end date and the thumbprint of the certificate's public key, which is not the certificate fingerprint. The page shows the command that prints it.
 - **Tenants** lists tenants. Creating one fails with go-xkms v0.68.0-alpha and later: the server requires a first administrator, and the page has no field for one. Open a tenant to change its quotas and entitlements. Saving replaces all the values, and the page does not show the current ones.
-- Only an administrator of the system tenant can see or change a tenant's TPM mode.
+- Only a user of the system tenant can see or change a tenant's TPM mode. To see it, the role needs `tenants:read`; to change it, `tenants:set_tpm_mode`.
 
 ## System
 

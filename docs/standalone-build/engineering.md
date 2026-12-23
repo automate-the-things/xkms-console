@@ -68,7 +68,16 @@ The script reads these variables. It checks the form of each one except `CI_STAC
 | `CI_GO_CACHE_DIR` | unset | A host directory, as an absolute path, for the caches in place of Docker volumes. The script creates `gobuild`, `golangci` and `gomod` there and changes their owner to `IN_IMAGE_UID` |
 | `CI_STACK_PREFIX` | `<checkout directory name>-ci-` | Prefix of the container and volume names |
 
-The command runs in `sh`. Of the caller's own variables, `CI` reaches it. With `bridge`, the Go proxy, git configuration and trivy database settings that the script lists do too. Set any other variable inside the command.
+The command runs in `sh`. Of the caller's own variables, `CI` reaches it. Set any other variable inside the command. With `bridge`, the script also uses these when they are set, and does not check them:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DEVCACHE_GOPROXY` | unset | A Go module proxy to try before `https://proxy.golang.org`; the command sees both in `GOPROXY` |
+| `GOPRIVATE` | unset | Passed on: the Go module paths that do not use the proxy |
+| `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0` | unset | Passed on: one git configuration entry |
+| `TRIVY_DB_REPOSITORY`, `TRIVY_JAVA_DB_REPOSITORY`, `TRIVY_INSECURE` | unset | Passed on: the trivy settings for its database downloads |
+
+The web targets do not use Go, so the Go settings change nothing for them.
 
 `make clean` removes `bin/`, the three bundle directories, `web/app/coverage`, `.core/` and each `node_modules`. It leaves the archives in `build/` and the Playwright reports. The `desktop-*` targets are in [desktop-shell](../desktop-shell/engineering.md).
 
