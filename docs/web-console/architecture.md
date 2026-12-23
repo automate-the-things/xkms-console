@@ -72,7 +72,7 @@ The console names SDK methods, not request paths. These are all the methods it c
 | `keys` | `list`, `versions.list`, `generate`, `importParams`, `import`, `rotate`, `delete`, `sign`, `verify`, `encrypt`, `encryptAsym`, `decrypt`, `wrap`, `wrapById`, `unwrapById`, `deriveECDH`, `export`, `exportMaterial`, `copy`, `attest` |
 | `certs` | `list`, `get`, `getChain`, `tlsBundle`, `delete` |
 | `ca` | `certificate`, `bundle`, `issue`, `signCSR`, `revoke`, `isRevoked`, `generateCRL` |
-| `frost` | `listKeys`, `generateKey`, `importKey`, `deleteKey`, `verify` |
+| `frost` | `listKeys`, `generateKey`, `importKey`, `deleteKey`, `verify`. Not called: `getKey`, `generateNonces`, `signRound`, `aggregate` |
 | `signingKeys` | `list`, `set`, `resolve`, `delete` |
 | `tpmPolicies` | `list`, `get`, `create`, `update`, `setDescription`, `setAutoUnseal`, `verify`, `objects`, `rotateAuthority`, `revoke`, `delete` |
 | `passwords` | `status`, `unlock`, `lock`, `list`, `get`, `add`, `delete`, `vaultStatus`, `vaultEnroll`, `vaultRotate`, `vaultRemoveFactor`, `vaultRecover` |
