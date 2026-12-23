@@ -19,9 +19,10 @@ No feature is complete: CI does not build or test `web/app` or the desktop shell
 ## Now
 
 - **standalone-build** — every unit builds, tests and releases from this repository — [#11](../../issues/11) — blocked: go-xkms does not publish `@go-xkms/svelte-auth`
-- **web-console-access** — invitations, and role gating on every user and tenant control — [#12](../../issues/12) — open
+- **web-console-access** — invitations, and role gating on every user and tenant control — [#12](../../issues/12) — blocked for invitations only: the go-xkms SDK has no invitation client
 - **secrets-views** — text with sufficient contrast on every screen — [#5](../../issues/5) — open
 - **desktop-shell** — current first-party dependencies in the desktop shell — [#3](../../issues/3) — open
+- **docs-match-main** — the documentation describes what main does today — [#14](../../issues/14) — open
 
 ## Next
 
@@ -34,7 +35,6 @@ No feature is complete: CI does not build or test `web/app` or the desktop shell
 
 ## Later
 
-- **docs-match-main** — the documentation describes what main does today — [#14](../../issues/14) — open
 - **console-package** — a signed, versioned console bundle that go-xkms embeds — [#10](../../issues/10) — open
 - **invite-redemption** — an invited person joins through the console — [#6](../../issues/6) — blocked: the go-xkms SDK has no invitation client
 
@@ -45,8 +45,8 @@ No feature is in this section.
 ## Dependencies
 
 - Upstream: `@go-xkms/svelte-auth`, pinned at v0.67.0-alpha; needs the first go-xkms release that publishes it.
-- Upstream: `@go-xkms/sdk`, pinned at v0.67.0-alpha; published in v0.70.7-alpha.
-- Upstream: the xkmsd server binary for the live-server tests, not pinned; published in v0.70.7-alpha.
+- Upstream: `@go-xkms/sdk`, pinned at v0.67.0-alpha, which does not have it; first published in v0.69.0-alpha.
+- Upstream: the xkmsd server binary for the live-server tests, not pinned; go-xkms releases from v0.67.0-alpha to v0.70.9-alpha have it.
 - Upstream: the go-xkms Go module in `web/desktop`, pinned at v0.67.0-alpha; the needed version is set in [#3](../../issues/3).
 - Downstream: go-xkms, which will embed the bundle from `console-package`.
 - Standards watch: no draft standard is pinned.
