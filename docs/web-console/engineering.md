@@ -81,7 +81,7 @@ Confirmation differs by action:
 | Dashboard | always | Shows health, version, and clustered or standalone. The backend count needs `backends:list`; the key and certificate counts need that and `keys:list` or `certs:list`. With no keys, it shows a **Generate a key** link, disabled without `keys:create` |
 | Keys | `keys:list` | Generate needs `keys:create`, import needs `keys:import` |
 | Key detail | `keys:list` | See [Key detail](#key-detail) |
-| FROST | `keys:list`, capability `frost` | `keys:create`, `keys:import`, `keys:verify`, `keys:delete` |
+| FROST | `keys:list`, capability `frost` | Generate needs `keys:create`, Import `keys:import`, Verify `keys:verify`, Delete `keys:delete`. The capability means that the server is built with FROST, not that a FROST backend is configured. Generate sends `ed25519`, `secp256k1` or `p256`, which the server refuses; it accepts full names such as `FROST-Ed25519-SHA512`. The unit tests mock the client, so they do not show this |
 | Image signing keys | `attestation_signing_keys:list` | `attestation_signing_keys:bind`, `get` |
 | Certificates, certificate detail | `certs:list` | Delete needs `certs:revoke` |
 | Certificate authority | capability `ca` | `certs:read`, `issue`, `revoke` |
