@@ -1,0 +1,125 @@
+# Standalone build: engineering
+
+> **Status: NORMATIVE** · Scope: build targets, pins, skips, the self-containment check, CI jobs · Last verified: 2026-12-23
+> Conflicts with this document are defects. Fix them here first.
+
+Design: [architecture.md](architecture.md).
+
+## Makefile variables
+
+| Variable | Value | Meaning |
+|---|---|---|
+| `WEB_NAME` | `xkms-console` | Prefix of the unit, image and release names |
+| `WEB_UNITS` | `web/app:xkms-console` | GUI units, as `<directory>:<name>` |
+| `WEB_TEST_UNITS` | `test/integration/web:xkms-console-e2e` | Test units |
+| `WEB_SKIP.xkms-console` | `core-sdk-unpublished` | Skips the unit, with its reason |
+
+`build/web.mk` is a verbatim template. Set variables in the `Makefile`; do not edit the template.
+
+## Targets that need no Node
+
+| Target | Result |
+|---|---|
+| `make web-check` | Fails on a malformed or duplicate unit, a directory outside the repository, a GUI unit name without the `WEB_NAME` prefix, an unknown skip name or reason, or an active unit without `package.json` or `package-lock.json` |
+| `make web-name` | Prints `WEB_NAME` |
+| `make web-skips` | Prints each skipped unit and the text of its reason. For `core-sdk-unpublished` that is `the core project publishes no SDK package` |
+| `make web-assets VERSION=<v>` | Prints the release file names; nothing while every GUI unit is skipped. Fails without `VERSION` |
+| `make toolchain-hash` | Prints the hash of the image inputs |
+| `make toolchain-image` | Prints `xkms-console-toolchain:<hash>` |
+| `make docker-build-toolchain` | Builds that image |
+
+The hash covers the Dockerfile, `scripts/tool-pins.sh`, `scripts/install-trivy.sh` and `.trivy-version`.
+
+## Targets that run in the toolchain image
+
+Each target runs for every unit that is not skipped.
+
+| Target | Units | What it does |
+|---|---|---|
+| `make deps` | all | Checks the pins, then `npm ci`. Needs network |
+| `make deps-tar` | all | `deps`, then every `node_modules` as one tar stream on standard output, for CI |
+| `make lock` | all | Rewrites `package-lock.json`. Needs network. The only way a lock file changes |
+| `make lint`, `make typecheck` | all | `npm run <target>` |
+| `make test`, `make build` | GUI units | `npm run <target>` |
+| `make e2e` | units with an `e2e` script | Installs the Playwright browsers, then `npm run e2e`. Needs network. Does not check `CORE_SERVER_VERSION` |
+| `make dist VERSION=<v>` | GUI units | `build/<name>-<v>.tar.gz` and its `.sha256`. The same build output and commit give the same archive. Fails while every GUI unit is skipped |
+| `make dist-tar VERSION=<v>` | GUI units | `dist`, with the files as one tar stream, for CI |
+
+Run them through the script:
+
+```bash
+IN_IMAGE_NETWORK=bridge scripts/in-toolchain-image.sh "$(make -s toolchain-image)" make deps lint typecheck
+```
+
+The script copies the checkout into the container. Files written there do not come back: a lock file from `make lock` or an archive from `make dist` is lost unless the command also writes it to standard output, as `deps-tar` and `dist-tar` do.
+
+`make clean` removes `bin/`, the three bundle directories, `web/app/coverage`, `.core/` and each `node_modules`. It leaves the archives in `build/` and the Playwright reports. The `desktop-*` targets are in [desktop-shell](../desktop-shell/engineering.md).
+
+## Pins
+
+| File | Holds |
+|---|---|
+| `scripts/tool-pins.sh` | Node, with its SHA-256 for each architecture; npm; Playwright; the base image digest |
+| `.trivy-version` | trivy |
+| `scripts/core-pins.sh` | The xkmsd release for the live tests |
+| `web/app/package.json` | The go-xkms npm packages |
+| `web/desktop/go.mod` | The go-xkms Go module |
+
+`make deps` fails when the running Node or npm, or an active unit's `engines.node`, `packageManager` or `@playwright/test`, differs from `scripts/tool-pins.sh`.
+
+`scripts/core-pins.sh` exports:
+
+| Variable | Now | Meaning |
+|---|---|---|
+| `CORE_REPO` | `automate-the-things/go-xkms` | Repository of the release |
+| `CORE_SERVER_VERSION` | `none` | Release version without its `v`; `none` skips the CI `e2e` job |
+| `CORE_SERVER_ASSET` | `xkmsd-${CORE_SERVER_VERSION}-linux-amd64` | Release file name |
+| `CORE_SERVER_SHA256_X64` | empty | SHA-256 of that file |
+
+## Skips
+
+`core-sdk-unpublished` is the only accepted reason. A skipped unit is left out of every target in the table above, `deps` and `lock` included. `make test` and `make build` then run nothing and succeed.
+
+`web/app/package.json` pins the go-xkms release v0.67.0-alpha, which has neither npm package. `@go-xkms/sdk` is in the releases from v0.69.0-alpha on; `@go-xkms/svelte-auth` is in none.
+
+Before the skip on `web/app` is removed:
+
+1. go-xkms publishes a release with both `@go-xkms/sdk` and `@go-xkms/svelte-auth`, and `web/app/package.json` pins it.
+2. `make lock` rewrites `web/app/package-lock.json`. The lock file has no entry for either package today, so `npm ci` would refuse it.
+3. `web/app/test/lockfile_registry.test.ts` accepts the release URLs. It allows only `https://registry.npmjs.org/` today.
+4. `web/app/test/embedded_bundle.test.ts` runs after a build and `make desktop-stage`, or stops reading `web/dist` and `web/desktop/frontend/dist`. Neither directory is tracked.
+
+## Self-containment check
+
+```bash
+node scripts/check-self-contained.mjs [repo-root]
+```
+
+It exits with an error on any of these:
+
+- a `file:` or `link:` dependency or override that leaves the repository, or that names nothing tracked; a path under `.deps/` passes
+- a `replace` in a `go.mod` onto a local path with no tracked `go.mod`
+- a tracked file under `dist/`, `node_modules/`, `coverage/`, `.deps/` or the root `bin/`
+
+The `lint` script of each unit runs it. The `lint` script of `test/integration/web` also runs `scripts/check-self-contained.test.mjs`. While `web/app` is skipped, the check runs once per `make lint`, over the whole repository.
+
+## CI
+
+[ci.yml](../../.github/workflows/ci.yml):
+
+| Job | Runs | Network |
+|---|---|---|
+| `toolchain` | Finds or builds the image | yes |
+| `deps` | `make deps-tar` | yes |
+| `lint`, `typecheck`, `build` | The target of the same name | no |
+| `unit` | `make test` | no |
+| `e2e` | Verifies and installs `.core/server/xkmsd`, then `make e2e`. With the pin at `none` it does neither, prints a notice and succeeds | yes |
+| `ci-gate`, shown as `CI Gate` | Fails unless every job above succeeded | no |
+
+[toolchain-image.yml](../../.github/workflows/toolchain-image.yml) publishes the image to ghcr.io on a push to `main`, when no image with that hash is there. [release.yml](../../.github/workflows/release.yml) builds a `v<version>` tag whose commit is on `main`, compares the files with `make web-assets`, and creates the GitHub release.
+
+The image is scanned before it is published, and a critical or high finding that has a fix stops it. `scripts/npm-tar-exception.json` excepts the findings in the `tar` package that npm bundles. `scripts/trivy-npm-tar-exception.py` fails the scan once an npm release requires a fixed `tar`.
+
+## Error semantics
+
+A wrong pin or an unknown skip reason stops `make deps`, a checksum mismatch stops the image build or the CI `e2e` job, and a missing build output stops `make dist`. Two paths succeed without work: a named skip and, in CI, `CORE_SERVER_VERSION=none`. CI prints a notice for the skip in the `deps` job and for the pin in the `e2e` job. The `unit` and `build` jobs print none.
