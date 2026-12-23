@@ -103,6 +103,10 @@ The session (name, roles, permissions and capabilities) is in memory only. So ar
 - **Sign-in reveals no account.** When the server refuses a passkey sign-in, the message does not say whether the account exists. An unreachable server and a browser without passkeys have their own messages.
 - **Vault unlock.** The xKey browser extension releases the PIV, certificate and TPM factors. Their secrets do not reach the page.
 - **Tenancy.** The server takes the tenant from the identity. The tenant switcher changes only the seal mark; it does not change which tenant's data the screens show.
+- **Secrets on screen.** Each vault password and platform secret stays hidden until the operator selects **Show** on that entry; several can be visible at once. Locking the vault drops every password shown, and discards one that is still on its way. A platform secret is masked while it is typed, unless the operator selects **Show value**. **Copy token** puts an OIDC access token on the clipboard; the page does not show or keep that token.
+- **Page origin.** When xkmsd serves the console, it sends a Content Security Policy that allows only its own origin and refuses framing. It also turns off content-type sniffing and referrers. Cross-origin access to the API is off unless the server's configuration turns it on. The fonts are part of the bundle.
+- **Stored data is text.** Names, labels and other server data are drawn through Svelte, which escapes them. No view inserts raw HTML.
+- **Left to the server.** The console does not implement TLS, session lifetime, tenant isolation, rate limits or an audit record. Its input checks help the operator; they do not protect the server.
 
 ## Not in scope
 

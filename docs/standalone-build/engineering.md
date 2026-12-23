@@ -120,6 +120,8 @@ It exits with an error on any of these:
 
 The `lint` script of each unit runs it. The `lint` script of `test/integration/web` also runs `scripts/check-self-contained.test.mjs`. While `web/app` is skipped, the check runs once per `make lint`, over the whole repository.
 
+Those tests are the only ones that CI runs today. They cover a `file:` dependency that leaves the repository, is absolute or names nothing tracked; the `.deps/` and tracked-directory exceptions; `replace` lines in a `go.mod`; and tracked output under `dist/`, `node_modules/`, `.deps/` and the root `bin/`. They do not cover the command itself, with its `git ls-files` call and exit status, a failing `link:`, an override, or a tracked file under `coverage/`.
+
 The check does not look at a dependency given as a git or web address or as a bare path such as `../x`, nor inside a nested `overrides` object.
 
 ## CI

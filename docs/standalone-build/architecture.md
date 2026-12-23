@@ -39,6 +39,11 @@ The console was imported from go-xkms, where it built against sibling directorie
 - trivy is pinned by version. Its archive is checked against the checksum file of the same release, so that check does not protect against a compromised release.
 - `APT_PROXY` and `NPM_REGISTRY` reach the image build only as BuildKit secrets, never as arguments or layers.
 - A tag whose commit is not on `main` cannot release.
+- Commands in the toolchain image run as a non-root user, without Linux capabilities, and on a copy of the checkout.
+- CI and the release find the published toolchain image by the hash of its inputs and pull it by the digest that the registry gives for that tag. The repository does not record the digest. When there is no such image, or the pull fails, the job builds the image from the checkout.
+- Only a workflow run on `main` publishes the toolchain image, after a vulnerability scan.
+- The CI, release and toolchain image workflows have no write permission by default. A job that writes gets only the write permission it needs. Their checkouts keep no credential.
+- The release workflow builds the bundle without network access. It checks the files and their checksums before it publishes them.
 
 ## Current limits
 

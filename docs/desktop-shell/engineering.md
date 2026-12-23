@@ -95,7 +95,14 @@ No bridge method logs its failures. `SaveBookmark()` returns its error to the co
 
 ## Tests
 
-- `connection_test.go`, `main_test.go` and `gui_disabled_test.go` run without a window. `resolveConnectionFn` and `runGUIFn` are the seams that let `main_test.go` check the shutdown order.
-- The tests in `frontend/` read the staged bundle and look for text from current screens. A bundle that lacks that text fails.
+| File | Checks |
+|---|---|
+| `connection_test.go` | Remote mode takes the URL from `XKMS_SERVER_URL`. Remote mode without a URL or bookmark, and an unknown mode, return an error; the test does not check which one. Two bookmarks are saved and read back, and an empty store reads as an empty list |
+| `main_test.go` | The cleanup runs once whether the window fails or succeeds. When no connection is made, neither the cleanup nor the window runs. `run` returns the error it met |
+| `gui_disabled_test.go` | A build without the `desktop` tag returns an error |
+| `frontend/embed_bundle_test.go`, `frontend/embed_screens_test.go` | The staged bundle has text from the current TPM policies and sign-in screens, and none from the old sign-in screen |
+
+- The first three files run without a window and do not read the bundle; `make desktop-test` needs it all the same. `resolveConnectionFn` and `runGUIFn` are the seams that `main_test.go` replaces.
 - The bridge methods in `gui_enabled.go` are not compiled by `make desktop-test`, which sets no build tag. `web/app/test/store_desktop.test.ts` covers the console's side of the bridge, and `web/app/test/store_sdkclient.test.ts` the choice of base URL and token. CI skips `web/app`, so it runs neither.
 - No test checks which base URL the client uses after `setupAuth()` and `bootstrapDesktop()` run in the order of `main.ts`. The mock-API browser tests run that order with an empty `base_url`. No test covers a successful standalone launch from the shell.
+- No test covers the default mode when `XKMS_DESKTOP_MODE` is unset, the first bookmark as the server URL, a bookmark file that cannot be read or decoded, or a standalone configuration that cannot be loaded.

@@ -114,7 +114,7 @@ Confirmation differs by action:
 | OIDC credentials | `oidc_credentials:list`, capability `oidc_credentials` | `oidc_credentials:create`, `update`, `token`, `delete` |
 | SSH | `ssh:read`, capability `ssh` | `ssh:write`, `delete` |
 | Users, user detail | `users:list` | `users:create`, `read`, `enable`, `disable`, `delete`. Binding a certificate needs `users:update`. Every create fails today: the server requires an email address, which the page and the SDK's request type do not have |
-| Tenants, tenant detail | `tenants:list`, capability `tenants` | `tenants:set_quotas`, `set_entitlements`, `set_tpm_mode`. **+ Create** has no gate; the server refuses it when the role does not allow it. From go-xkms v0.68.0-alpha on, every create fails: the server also requires a first administrator, which the page does not send |
+| Tenants, tenant detail | `tenants:list`, capability `tenants` | `tenants:set_quotas`, `set_entitlements`, `set_tpm_mode`. **+ Create** has no gate; the server refuses it when the role does not allow it. The server also requires a name, but **Create** needs only the tenant ID. From go-xkms v0.68.0-alpha on, every create fails: the server also requires a first administrator, which the page does not send |
 | Backends | `backends:list` | Details need `backends:read` |
 | PIN | `pin:read` | `pin:write` |
 | PIV | `piv:read` | None. Without `backends:list` the operator types the backend name |
@@ -221,9 +221,31 @@ No make target and no CI job runs the first two tiers while `web/app` is skipped
 
 Coverage floors are 90 percent for statements, lines and functions, and 80 percent for branches. Branches are lower because the Svelte compiler adds branches that no source line has. `src/main.ts` and type files are not counted.
 
+### Coverage today
+
+The table names what no test in the first two tiers covers.
+
+| Area | Checked in | Not checked |
+|---|---|---|
+| Session | `session.test.ts`, `store_session_extra.test.ts`, `app_routing.test.ts` | The repeated load after a failure |
+| Tenant switcher | `tenant_switcher_seal.test.ts` | That the chosen tenant does not limit the lists |
+| Keys | `view1_keys.test.ts`, `comp_keydetail.test.ts`, `key_detail_tabs.test.ts` | The same key ID on two backends; keys past the first page |
+| FROST | `view3_frost.test.ts`, `view3_frost_import.test.ts` | Generation without dealer mode; a threshold of 1; a participant list whose length differs from the total; importing what **Copy** gives |
+| Contrast | `theme_contrast.test.ts`: the state text colours on the three base surfaces, in both themes | Other text, and rendered screens |
+
+These tests pass with a request that the server refuses, because the mock accepts it. [Views by area](#views-by-area) gives the server's rule.
+
+| Test file | Test | Request |
+|---|---|---|
+| `test/view3_frost.test.ts` | "sends the threshold, total, and dealer flag the server expects", "omits an empty key id and empty participants rather than sending blanks", "masks every secret share until the operator reveals it", "discards the packages on request so shares do not linger" | `algorithm: "ed25519"` |
+| `test/view_signing_keys.test.ts` | "binds a repository to an asymmetric key from the key list", "keeps a bind failure inside the dialog" | A key list without a backend |
+| `test/view2_users.test.ts` | "creates a user with the form fields and defaults" | No email address |
+| `e2e/mutations.spec.ts` | "Users: create sends the username/role/tenant shape and toasts success" | No email address |
+| `test/view2_tenants.test.ts` | "creates a tenant with the shared isolation default", "creates a tenant with a dedicated isolation type when selected" | No first administrator; refused from go-xkms v0.68.0-alpha on. The second test also sends an empty name, which v0.67.0-alpha and v0.70.12-alpha refuse |
+
 ### Mocked API tier
 
-- `installDefaultApiMocks` in `e2e/support/mockApi.ts` answers every call under `/api/v1`, `/xkms/v1` and `/health`. A read with no mock gets `{}`; a write with no mock gets 404. Install `mockOnce` and `mockError` overrides after the defaults. The default for `GET /api/v1/platform/status` has no `names`, which the Platform Secrets page reads: a test that opens that page must override it.
+- `installDefaultApiMocks` in `e2e/support/mockApi.ts` answers every call under `/api/v1`, `/xkms/v1` and `/health`. A read with no mock gets `{}`; a write with no mock gets 404. The defaults ignore the query string, so a key list without `backend` succeeds here and fails on the server. An override ignores it too, unless its path names a query; then the path and the query must both match. Install `mockOnce` and `mockError` overrides after the defaults. The default for `GET /api/v1/platform/status` has no `names`, which the Platform Secrets page reads: a test that opens that page must override it.
 - `seedAuthenticated` in `e2e/support/mockAuth.ts` signs in through a fake desktop bridge and the real `bootstrapDesktop`.
 - `sign-in.spec.ts` compares `ALL_PERMISSIONS` with the permissions in the source. Add a new permission there. It finds only literal `can("x", "y")` calls and `requires` entries, so it misses the checks in `access.ts`, `keyDetailTabs.ts`, `DashboardView.svelte`, `TpmPoliciesView.svelte` and `SigningKeysView.svelte`. `ALL_PERMISSIONS` has no `attestation_signing_keys:list`, which `nav.ts` requires; by the code, this test fails until it is added.
 - The mocks prove what the console does with a response, not that the server sends it. The live tier is for that.

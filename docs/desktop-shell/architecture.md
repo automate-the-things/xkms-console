@@ -49,6 +49,9 @@ The console does not wait for step 3 before it draws. The sign-in screen can sho
 - The standalone token has the Admin role of the engine's system tenant. The Go code never writes it to a file and never logs it. The console keeps it in the web view's local storage. Everything that runs in the window can read it.
 - Bookmarks hold a name and a URL, never a credential. The shell creates the file readable only by its owner. It does not change the mode of a file that already exists.
 - The shell performs no cryptography. The engine does, in go-xkms.
+- In standalone mode the API listens only on 127.0.0.1, on a port that the system chooses. The token is 32 random bytes.
+- In remote mode the shell passes a URL and no token. The operator signs in to that xkmsd.
+- When the shell cannot resolve a connection, the launch ends with an error. It does not fall back to the other mode.
 
 ## Known gaps
 
