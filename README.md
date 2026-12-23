@@ -1,19 +1,80 @@
 # xkms-console
 
-The web console and desktop console of [go-xkms](https://github.com/automate-the-things/go-xkms).
+The web console and the desktop console of [go-xkms](https://github.com/automate-the-things/go-xkms), the key management service. Both run the same Svelte single-page application, which calls the xkmsd REST API. The desktop console connects to a remote xkmsd or runs the go-xkms engine in its own process.
 
-| Path |
-|---|
-| `web/app/` |
-| `web/desktop/` |
-| `test/integration/web/` |
+| Path | What it is |
+|---|---|
+| `web/app/` | The web console: a Svelte 5 application, with its unit tests and browser tests against a mocked API |
+| `web/desktop/` | The desktop console: a Wails shell in Go that embeds the web console |
+| `test/integration/web/` | Browser tests against a running xkmsd |
+| `Makefile`, `build/`, `scripts/` | The build targets, the toolchain image and the tool pins |
 
-The paths are the ones these directories have in go-xkms, so a change written there applies here unchanged. Build output is not kept in this repository.
-
-## Provenance
-
-Imported from go-xkms at commit `d4c3409e206559d40bcf8d9ff43b3d76e4950db2`. The history of these files before the import is in that repository.
+These directories live only in this repository; go-xkms does not carry them. Build output is not kept in this repository.
 
 ## Status
 
-Alpha. It builds and unit-tests from this repository alone: `make deps lint typecheck build test` (see `CLAUDE.md`, Build and test). The end-to-end tier against a running xkmsd is not wired yet.
+Alpha. There is no release.
+
+| Part | State |
+|---|---|
+| `web/app` | Not built, linted, type-checked or tested by the build targets or CI. It pins `@go-xkms/sdk` and `@go-xkms/svelte-auth` from the go-xkms release v0.67.0-alpha, which has neither package. Later releases have `@go-xkms/sdk`; none has `@go-xkms/svelte-auth` |
+| `test/integration/web` | Linted and type-checked. The tests themselves do not run |
+| `web/desktop` | Not covered by CI. All its targets except `make desktop-lint` need the `web/app` bundle, which cannot be built from published packages today |
+
+**`make build` and `make test` do nothing today.** `web/app` is the only unit they cover and it is skipped, so both exit 0 without building or testing anything and print no notice. A green run says nothing about `web/app`. `make web-skips` prints the skipped units and the reason.
+
+## Documentation
+
+- [Specification](docs/SPEC.md): what the project does and the state of each feature
+- Web console: [user guide](docs/web-console/user.md), [architecture](docs/web-console/architecture.md), [engineering](docs/web-console/engineering.md)
+- Desktop console: [user guide](docs/desktop-shell/user.md), [architecture](docs/desktop-shell/architecture.md), [engineering](docs/desktop-shell/engineering.md)
+- Build: [architecture](docs/standalone-build/architecture.md), [engineering](docs/standalone-build/engineering.md)
+- Live-server tests: [engineering](docs/live-e2e/engineering.md)
+- The console in go-xkms: [its documents there](https://github.com/automate-the-things/go-xkms/tree/main/docs/web-console)
+
+## Build and test
+
+You need Docker, GNU make, git and bash. Node, npm and the browser libraries are in the toolchain image.
+
+See what is skipped (needs neither Docker nor Node):
+
+```bash
+make web-skips
+```
+
+Then build the toolchain image and run what is active, the lint and type check of `test/integration/web`:
+
+```bash
+make docker-build-toolchain
+IN_IMAGE_NETWORK=bridge scripts/in-toolchain-image.sh "$(make -s toolchain-image)" \
+  make deps lint typecheck
+```
+
+The script runs the command in a copy of the checkout, so the files it writes do not come back to your working tree.
+
+The desktop console needs Go, at the version in `web/desktop/go.mod`:
+
+```bash
+make desktop-lint
+```
+
+The other desktop targets are in [the desktop engineering document](docs/desktop-shell/engineering.md).
+
+### Inputs
+
+The last three apply to npm scripts in `web/app`, whose packages cannot be installed today. The variables of the live-server tests are in [their document](docs/live-e2e/engineering.md#configuration).
+
+| Variable | Purpose | Default | Required | Source |
+|---|---|---|---|---|
+| `VERSION` | Version of the console archive, for `make dist`, `make dist-tar` and `make web-assets` | none, the target fails | for those targets | command line or environment |
+| `APT_PROXY` | Package proxy for `make docker-build-toolchain` | none | no | environment |
+| `NPM_REGISTRY` | npm registry for `make docker-build-toolchain` | `https://registry.npmjs.org/` | no | environment |
+| `IN_IMAGE_NETWORK` | Network of `scripts/in-toolchain-image.sh`: `none` or `bridge` | `none` | `bridge` for `make deps`, `make lock` and `make e2e` | environment |
+| `GO` | The Go command for the `desktop-*` targets | `go` | no | command line or environment |
+| `XKMS_DEV_API` | The xkmsd that the development server (`npm run dev`) forwards API calls to | `https://localhost:8443` | no | environment |
+| `BASE_URL` | An already running console for the mocked browser tests | none, the tests use a development server on port 5180 and start it if needed | no | environment |
+| `PW_WORKERS` | Parallel workers of the mocked browser tests; ignored when `CI` is set, which gives 1 | `4` | no | environment |
+
+## License
+
+AGPL-3.0. See [LICENSE](LICENSE).

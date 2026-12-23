@@ -1,76 +1,52 @@
-# Agent Identity — load first
+# xkms-console
 
-**This project's agent is [`.claude/agents/xkms-console.md`](.claude/agents/xkms-console.md).
-Load it before doing anything else.** It is the ONLY identity used in this
-repository: every session, teammate, or subagent working here — including
-cross-repo visitors — assumes the `agent-xkms-console` identity for all git and
-Gitea actions, exactly as if started locally in this project. The agent file
-states where the signing key, token, and company standards live; the
-handbook's conventions are the source of truth and are never duplicated here.
+The web console and desktop console of go-xkms. Both run the same Svelte bundle, a client of the xkmsd REST API. The desktop console connects to a remote xkmsd or runs the go-xkms engine in its own process. `AGENTS.md` and this file are mirrors: edit them together.
 
-# Engineering Standards
+Read [docs/SPEC.md](docs/SPEC.md) first, then the feature's folder under `docs/`, then the code.
 
-All coding, testing, error, API, SDK, configuration, observability and
-security standards live in the handbook and BIND this project — read
-them there; never copy them here:
-
-- `../handbook/software/conventions/clean-code.md` — Clean-code principles (all
-  languages): KISS/DRY/YAGNI/Boy Scout as bounded here, naming, function
-  shape, comments, absence and failure
-- `../handbook/software/conventions/frontend.md` — frontend (the web console)
-- `../handbook/software/conventions/go-style.md` — Go style (the desktop shell)
-- `../handbook/software/conventions/testing-guidelines.md` — TDD, coverage, mutation
-  verification, race/timing rules
-- `../handbook/software/conventions/errors.md`, `api-conventions.md`,
-  `sdk-conventions.md`, `configuration.md`, `observability.md`,
-  `security-review.md`
-- `../handbook/software/conventions/sdlc.md` — GitHub Flow, §2a local review before
-  every push, merge + both-sided branch deletion
-
-# Project: xkms-console
-
-The web console and desktop console of go-xkms, imported at the paths they
-have in go-xkms (see README, Provenance):
-
-| Unit | Path | What it is |
+| Path | What it is | Document |
 |---|---|---|
-| web console | `web/app/` | Svelte 5 SPA (vite, vitest, svelte-check, Playwright mock-API e2e) |
-| desktop console | `web/desktop/` | Wails shell embedding the SPA (`frontend/dist`, staged by `make build-web`) |
-| live e2e | `test/integration/web/` | Playwright against a running xkmsd |
+| `web/app/` | Svelte 5 SPA: Vite, Vitest, svelte-check, Playwright against a mocked API | [docs/web-console](docs/web-console/architecture.md) |
+| `web/desktop/` | Wails shell in Go that embeds the SPA | [docs/desktop-shell](docs/desktop-shell/architecture.md) |
+| `test/integration/web/` | Playwright against a running xkmsd | [docs/live-e2e](docs/live-e2e/engineering.md) |
+| `Makefile`, `build/`, `scripts/` | Build targets, toolchain image, pins | [docs/standalone-build](docs/standalone-build/engineering.md) |
 
-## Build and test
+## Ownership
 
-The web units run through `build/web.mk` (handbook web templates v1.1,
-verbatim; handbook `software/conventions/gui-projects.md`). The root
-`Makefile` sets only its variables and defines none of its targets:
+- Owns the console screens, the desktop shell and their tests.
+- Delegates every key operation, every authorization decision and all key storage to go-xkms: a running xkmsd, or the engine that the desktop shell starts from the go-xkms module. The console hides or disables controls; the server decides.
+- Delegates the API client to `@go-xkms/sdk` and the token and passkey handling to `@go-xkms/svelte-auth`. A missing call is added in go-xkms, never here.
+- Never ships a server route, an SDK client, a copy of go-xkms or tracked build output.
+
+## Dependency boundary
+
+- `web/app` takes `@go-xkms/sdk` and `@go-xkms/svelte-auth` by their go-xkms release URLs, pinned in `web/app/package.json`. Never a stand-in: no git checkout, `file:` path or vendored copy.
+- No view builds a request path. All calls go through `getSDKClient()` in `web/app/src/stores/sdkClient.ts`.
+- `web/desktop` takes `github.com/jeremyhahn/go-xkms` from the module proxy at the version in its `go.mod`. No `replace` onto a local path; the targets set `GOWORK=off`.
+
+## Units and skips
+
+The root `Makefile` sets the variables of `build/web.mk`, which is a shared template: never edit it here.
 
 | Unit | Kind | Name | State |
 |---|---|---|---|
-| `web/app` | GUI unit | `xkms-console` | skipped: `core-sdk-unpublished` |
-| `test/integration/web` | test unit | `xkms-console-e2e` | runs |
+| `web/app` | GUI unit | `xkms-console` | skipped: `core-sdk-unpublished`. The pinned go-xkms release, v0.67.0-alpha, has neither npm package. Later releases have `@go-xkms/sdk`; none has `@go-xkms/svelte-auth` |
+| `test/integration/web` | test unit | `xkms-console-e2e` | `deps`, `lint` and `typecheck` run; `e2e` is skipped in CI while `CORE_SERVER_VERSION` is `none`. `make e2e` itself does not check that value, and fails |
 
-- `make web-check`, `make web-skips`, `make web-assets VERSION=<v>`,
-  `make toolchain-hash` need no Node.
-- `make deps`, `lint`, `typecheck`, `test`, `build`, `e2e`, `dist` run in the
-  toolchain image (`make -s toolchain-image`); `lane-verify` runs them there.
-  The Node, npm and Playwright pins are `scripts/tool-pins.sh`; each unit's
-  `engines.node` and `packageManager` follow it.
-- A `package-lock.json` changes only through `make lock` in the toolchain
-  image.
-- `@go-xkms/sdk` and `@go-xkms/svelte-auth` are pinned in
-  `web/app/package.json` by their go-xkms release URLs
-  (`go-xkms-<package>-<version>.tgz`). go-xkms publishes neither yet, so
-  `web/app` is skipped (`WEB_SKIP.xkms-console`). Never a stand-in: no git
-  checkout, `file:` path or vendored copy.
-- The core server for e2e is `scripts/core-pins.sh`: `none` until go-xkms
-  publishes `xkmsd-<version>-linux-amd64` with its `.sha256`.
-- `scripts/check-self-contained.mjs` (run, with its tests, by each unit's
-  `lint`) fails on a dependency path that leaves the repository and on
-  tracked build output (`dist/`, `node_modules/`, `coverage/`, `.deps/`, `bin/`).
+While `web/app` is skipped, `make test` and `make build` do nothing, print no notice and exit 0. A green run says nothing about `web/app`.
 
-The desktop shell `web/desktop` is a Go module; the toolchain image has no
-Go, so its targets are outside the template and outside CI:
-`make desktop-lint`, `desktop-test`, `desktop-build`, `desktop-build-gui`
-(cgo and WebKitGTK 4.1). They stage `web/app/dist` (build web/app first) and
-take `github.com/jeremyhahn/go-xkms` from the module proxy at the version
-`go.mod` pins (`GOWORK=off`); no `replace` onto a local path.
+## Commands
+
+- No Node needed: `make web-check`, `web-name`, `web-skips`, `web-assets VERSION=<v>`, `toolchain-hash`, `toolchain-image`.
+- `make docker-build-toolchain` builds the toolchain image.
+- In the toolchain image: `make deps`, `lock`, `lint`, `typecheck`, `test`, `build`, `e2e`, `dist`. Use `scripts/in-toolchain-image.sh "$(make -s toolchain-image)" <command>`; `deps`, `lock` and `e2e` also need `IN_IMAGE_NETWORK=bridge`. The script works on a copy: files written there, a new lock file included, do not come back.
+- With Go installed, outside CI: `make desktop-lint`, `desktop-test`, `desktop-build`, `desktop-build-gui` (cgo and WebKitGTK 4.1). All but `desktop-lint` first run `desktop-stage`, which copies `web/app/dist` into place and fails without it.
+
+## Hazards
+
+- `scripts/tool-pins.sh` holds the Node, npm, Playwright and base image pins. Each unit's `package.json` repeats the first three, and `make deps` fails when an active unit disagrees.
+- A `package-lock.json` changes only through `make lock` in the toolchain image. `make lock` leaves a skipped unit alone.
+- The xkmsd pin for the live tests is `scripts/core-pins.sh`. It is `none`, although go-xkms releases carry `xkmsd-<version>-linux-amd64` with its `.sha256`.
+- `scripts/check-self-contained.mjs` fails on a dependency path that leaves the repository and on tracked build output. Each unit's `lint` runs it; the `lint` of `test/integration/web` also runs its tests.
+- The live tests need files that this repository does not have. See [docs/live-e2e](docs/live-e2e/engineering.md) before you change them.
+- The repository is public. No internal host, address or workstation path in code, documents or commits.
