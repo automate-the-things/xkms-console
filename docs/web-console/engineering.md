@@ -9,7 +9,7 @@ Design and consumed API: [architecture.md](architecture.md). Paths below are und
 
 | Script | Runs |
 |---|---|
-| `npm run dev` | The Vite development server on port 5174 |
+| `npm run dev` | The Vite development server, on port 5174 or the next free port |
 | `npm run lint` | The self-containment check |
 | `npm run typecheck` | `svelte-check`; a warning fails |
 | `npm run test` | Vitest with coverage |
@@ -247,7 +247,7 @@ These tests pass with a request that the server refuses, because the mock accept
 
 - `installDefaultApiMocks` in `e2e/support/mockApi.ts` answers every call under `/api/v1`, `/xkms/v1` and `/health`. A read with no mock gets `{}`; a write with no mock gets 404. The defaults ignore the query string, so a key list without `backend` succeeds here and fails on the server. An override ignores it too, unless its path names a query; then the path and the query must both match. Install `mockOnce` and `mockError` overrides after the defaults. The default for `GET /api/v1/platform/status` has no `names`, which the Platform Secrets page reads: a test that opens that page must override it.
 - `seedAuthenticated` in `e2e/support/mockAuth.ts` signs in through a fake desktop bridge and the real `bootstrapDesktop`.
-- `sign-in.spec.ts` compares `ALL_PERMISSIONS` with the permissions in the source. Add a new permission there. It finds only literal `can("x", "y")` calls and `requires` entries, so it misses the checks in `access.ts`, `keyDetailTabs.ts`, `KeyDetail.svelte` (the access list), `DashboardView.svelte`, `TpmPoliciesView.svelte` and `SigningKeysView.svelte`. `ALL_PERMISSIONS` has no `attestation_signing_keys:list`, which `nav.ts` requires; by the code, this test fails until it is added.
+- `sign-in.spec.ts` compares `ALL_PERMISSIONS` (defined in `e2e/support/mockAuth.ts`) with the permissions in the source. Add a new permission to `ALL_PERMISSIONS`. It finds only literal `can("x", "y")` calls and `requires` entries, so it misses the checks in `access.ts`, `keyDetailTabs.ts`, `KeyDetail.svelte` (the access list), `DashboardView.svelte`, `TpmPoliciesView.svelte` and `SigningKeysView.svelte`. `ALL_PERMISSIONS` has no `attestation_signing_keys:list`, which `nav.ts` requires; by the code, this test fails until it is added.
 - The mocks prove what the console does with a response, not that the server sends it. The live tier is for that.
 
 | Variable | Default | Meaning |
