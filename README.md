@@ -25,7 +25,7 @@ Alpha. There is no release.
 
 ## Features
 
-This is what the code does. The console cannot be built from published packages today; see [Status](#status). What a user sees depends on their role and on the server. The [user guide](docs/web-console/user.md) has the steps. The [specification](docs/SPEC.md) lists only the standalone build of this repository today, not these screens.
+This is what the code does. The console cannot be built from published packages today; see [Status](#status). What a user sees depends on their role and on the server. The [user guide](docs/web-console/user.md) has the steps. The [specification](docs/SPEC.md) says what each feature must do and which parts are open.
 
 - **Sign-in**: passkey or enrolled certificate; create an account with a passkey when the server allows it.
 - **Navigation**: a menu with only the pages the user may open, search, a dashboard, and a dark and a light theme.
@@ -97,7 +97,8 @@ An empty variable counts as unset. Details are in [its document](docs/desktop-sh
 
 ## Documentation
 
-- [Specification](docs/SPEC.md): the features under contract and their state; today only the standalone build
+- [Specification](docs/SPEC.md): what the project does, and the state of each feature
+- [Roadmap](ROADMAP.md): the order of the features
 - Web console: [user guide](docs/web-console/user.md), [architecture](docs/web-console/architecture.md), [engineering](docs/web-console/engineering.md)
 - Desktop console: [user guide](docs/desktop-shell/user.md), [architecture](docs/desktop-shell/architecture.md), [engineering](docs/desktop-shell/engineering.md)
 - Build: [architecture](docs/standalone-build/architecture.md), [engineering](docs/standalone-build/engineering.md)

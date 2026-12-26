@@ -1,11 +1,11 @@
 # xkms-console roadmap
 
-> **Status: REFERENCE** · Last verified: 2026-12-24
+> **Status: REFERENCE** · Last verified: 2026-12-26
 > The order of the features in [docs/SPEC.md](docs/SPEC.md). The issue tracker is the backlog.
 
 ## Mission
 
-Give operators of go-xkms one console, in the browser and on the desktop,
+Give operators of go-xkms one console in the browser, and screens that other applications can mount,
 to manage keys, certificates, TPM policies, secrets, users and tenants.
 
 ## Milestones
@@ -21,14 +21,14 @@ No feature is complete: CI does not build or test `web/app` or the desktop shell
 - **standalone-build** — every unit builds, tests and releases from this repository — [#11](../../issues/11) — blocked: go-xkms does not publish `@go-xkms/svelte-auth` (go-xkms [#3806](https://github.com/automate-the-things/go-xkms/issues/3806))
 - **web-console-access** — invitations, creating users and tenants, and role gating on every user and tenant control — [#12](../../issues/12) — blocked for invitations only: the go-xkms SDK has no invitation client
 - **secrets-views** — text with sufficient contrast on every screen — [#5](../../issues/5) — open
-- **desktop-shell** — current first-party dependencies, and API calls that reach the chosen server — [#3](../../issues/3), [#13](../../issues/13) — open
+- **desktop-shell** — current first-party dependencies, then the move to go-xkms as the desktop app of `xkmsctl` — [#3](../../issues/3), [#13](../../issues/13), [#30](../../issues/30) — open; the move is blocked: go-xkms [#4055](https://github.com/automate-the-things/go-xkms/issues/4055)
 - **docs-match-main** — the documentation describes what main does today — [#14](../../issues/14) — open
 
 ## Next
 
-- **sign-in** — the sign-in and registration screens tested in CI — [#11](../../issues/11) — blocked: `standalone-build`
-- **console-shell** — navigation, search, overview and settings tested in CI — [#11](../../issues/11) — blocked: `standalone-build`
-- **keys** — the key, FROST and image signing key screens tested in CI — [#11](../../issues/11) — blocked: `standalone-build`
+- **sign-in** — the sign-in and registration screens tested in CI, then the shared sign-in packages with no token in browser storage — [#11](../../issues/11), [#31](../../issues/31) — blocked: `standalone-build`, go-xkms [#4053](https://github.com/automate-the-things/go-xkms/issues/4053)
+- **console-shell** — navigation, search, overview and settings tested in CI, and the class of the link shown — [#11](../../issues/11), [#32](../../issues/32) — blocked: `standalone-build`
+- **keys** — the key, FROST and image signing key screens tested in CI, and algorithm lists read from the server — [#11](../../issues/11), [#32](../../issues/32) — blocked: `standalone-build`
 - **certificates** — the certificate and certificate authority screens tested in CI — [#11](../../issues/11) — blocked: `standalone-build`
 - **tpm-policies** — the TPM policy screen tested in CI — [#11](../../issues/11) — blocked: `standalone-build`
 - **system-screens** — the backends, PIN and PIV screens tested in CI — [#11](../../issues/11) — blocked: `standalone-build`
@@ -36,6 +36,10 @@ No feature is complete: CI does not build or test `web/app` or the desktop shell
 ## Later
 
 - **console-package** — a signed, versioned console bundle that go-xkms can embed — [#10](../../issues/10) — blocked: `standalone-build`
+- **screen-packages** — the console's screens as a package that the consoles above mount — [#27](../../issues/27) — blocked: `console-package`, go-xkms [#4054](https://github.com/automate-the-things/go-xkms/issues/4054)
+- **screens-for-the-client-app** — the released screens in the desktop app of `xkmsctl` — [#28](../../issues/28) — blocked: `screen-packages`, go-xkms [#4055](https://github.com/automate-the-things/go-xkms/issues/4055)
+- **console-kit** — tables, dialogs, form fields and theme from the shared kit — [#29](../../issues/29) — blocked: `standalone-build` and a first release of the kit
+- **browser-only** — the console served by `xkmsd` to a browser only, with no desktop program here — [#30](../../issues/30) — blocked: `console-package`, go-xkms [#4055](https://github.com/automate-the-things/go-xkms/issues/4055)
 - **invite-redemption** — an invited person joins through the console — [#6](../../issues/6) — blocked: the go-xkms SDK has no invitation client
 
 ## Future
