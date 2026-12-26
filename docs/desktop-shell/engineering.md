@@ -1,13 +1,13 @@
 # Desktop shell: engineering
 
-> **Status: NORMATIVE** · Scope: `web/desktop` and its make targets · Last verified: 2026-12-23
+> **Status: NORMATIVE** · Scope: `web/desktop` and its make targets · Last verified: 2026-12-26
 > Conflicts with this document are defects. Fix them here first.
 
 Design: [architecture.md](architecture.md).
 
 ## Build
 
-The module is `github.com/jeremyhahn/go-xkms/web/desktop`. `web/desktop/go.mod` pins Go 1.27.4, go-xkms v0.67.0-alpha and Wails v2.17.1. The targets set `GOWORK=off`, so a parent `go.work` has no effect. CI runs none of them.
+The module is `github.com/jeremyhahn/go-xkms/web/desktop`. `web/desktop/go.mod` pins Go 1.27.5, go-xkms v0.70.84-alpha and Wails v2.17.1. The targets set `GOWORK=off`, so a parent `go.work` has no effect. CI runs none of them.
 
 | Target | Needs | Result |
 |---|---|---|
