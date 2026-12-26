@@ -8,7 +8,7 @@
 - The address of the console, from your administrator. The server has it at `/ui/`, for example `https://kms.example.com/ui/`.
 - A passkey, or a certificate that your administrator enrolled.
 
-What you see depends on your role and on the features of the server. A page you cannot use is missing from the menu. An action you cannot use is missing or disabled; most disabled ones say why in a tooltip.
+What you see depends on your role and on the features of the server. Most pages you cannot use are missing from the menu. **Certificate Authority**, **TPM Policies** and **Platform Secrets** depend on the server only, so they can be there when your role cannot use them. Most actions you cannot use are missing or disabled, and most disabled ones say why in a tooltip. If you can still choose one, the server refuses it and the page shows the error.
 
 ## Sign in
 
@@ -20,32 +20,43 @@ What you see depends on your role and on the features of the server. A page you 
 
 A button is missing when the server or your browser does not support that method. **Create an account** needs passkeys.
 
+If you reload the page, the console can ask you to sign in again. To end your session, sign out: do not rely on a reload to end it.
+
 ## Find your way
 
-- **Search**, or Ctrl K (Cmd K on a Mac), finds pages, keys, certificates, TPM policies and users.
+- **Search**, or Ctrl K (Cmd K on a Mac), finds pages, keys, certificates, TPM policies and users. A result opens the page that lists the item, not the item itself. Only the first page of keys and certificates of each backend is searched.
 - The lock in the top bar shows whether the tenant's storage is sealed, unsealed or unknown.
+- **Dashboard** opens first. It shows whether the service is healthy, its version, and how many keys, certificates and backends you can list.
 - The tenant list appears when you can see more than one tenant. It changes the lock only, not the data on the pages.
 - **Toggle theme** changes between dark and light. At first the console follows your system.
 
 ## Keys
 
 - **Generate a key**: open **Keys**, choose **+ Generate**, enter a key ID, and pick the backend and key type.
+- **Same key ID on two backends**: the console always opens the first one, whichever row you choose. Check the backend on the key page before you rotate or delete. Use `xkmsctl` with `--backend` for the other key.
+- **The list shows only the first page of each backend**, 25 entries by default. A key that is not in the list cannot be opened in the console, by search or by link. The count on the Dashboard includes it.
 - **Import a key**: choose **Import** and follow the steps.
-- **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why.
-- **Rotate a key**: open the key, go to **Policy** and choose **Rotate**. Earlier versions still decrypt and verify.
+- **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why. **Transfer** and **Attestation** are the exception: they open whatever your role or the key type, and show the server's error after you try.
+- **Export raw key material**: under **Operations**, **Attestation**, choose **Export material**. The key appears as plain text on the page. This works only for an exportable symmetric key on a backend that allows it, and the section is missing without `keys:export`. To move a key, prefer the wrapped export under **Transfer**.
+- **Rotate a key**: open the key, go to **Policy** and choose **Rotate**. The key is rotated at once; the console does not ask you to confirm. Earlier versions still decrypt and verify. If the key has a certificate, issue a new one: the old one still certifies the earlier version.
 - **Delete a key**: open the key, go to **Lifecycle** and choose **Delete**. The key is deleted at once; the console does not ask you to confirm.
-- **FROST** holds threshold signing keys. Dealer packages contain secret shares: copy each one to its participant before you choose **Discard** or reload the page. **Delete** in the FROST list also acts at once.
-- **Image signing keys** sets which key signs a repository. **Resolve** shows the key for a repository name.
+- **FROST** lists the threshold key shares that the server stores. The server must have its FROST backend enabled. You can copy a group public key, check a finished signature with **Verify**, and add one participant's share with **Import**. **Import** needs the complete key package as JSON and replaces a stored key with the same ID. **Delete** acts at once, without confirmation.
+- **FROST: what does not work yet.** **Generate** fails: the server refuses the algorithm names that the page sends, and with dealer mode off it also needs a participant number that the page does not ask for. The console cannot sign with a FROST key, export its package, show a detail page for it, generate one without a dealer, or replace or refresh its shares.
+- **Image signing keys** sets which key signs a repository. In **Bind**, type the key ID: the console cannot list the keys there today. **Resolve** shows the key for a repository name. To unbind a key, type the repository name.
 
 ## Certificates
 
 - **Certificates** lists them. Open one to see its chain, download it as PEM or as a TLS bundle, or delete it.
-- **Certificate Authority** issues a certificate, signs a certificate request, revokes by serial number, and downloads the CA chain and the revocation list. To revoke, type the serial number again.
-- **Issue** gives you the certificate only, not a private key. If you hold the key, use **Sign CSR**.
+- **Certificate Authority** issues a certificate, signs a certificate request, revokes by serial number, and downloads the CA chain and the revocation list. To revoke, type the serial number again. **Check status** says whether a serial number is revoked; it needs `certs:read`.
+- **Issue** gives you the certificate only, not a private key, although the page says that the key is returned. If you hold the key, use **Sign CSR**.
 
 ## TPM policies
 
-A policy sets the conditions for using a key: PCR values, an object password, a TPM locality. Choose **Create policy**, then **Bind key** to make a key that follows it. **Verify** checks a policy. To delete one, type its name.
+A policy sets the conditions for using a key: PCR values, an object password, a TPM locality. Choose **Create policy**, then **Bind key** to make a key that follows it. The new key is ECDSA P-256 or RSA 2048, on the backend `tpm2`. **Verify** checks a policy. **Revoke** acts at once, without confirmation. To delete a policy, type its name.
+
+Rotating the policy authority signs every approved policy again, and the keys keep working. The console's dialog says that you must approve the policies again, which is not correct.
+
+A revoked policy stays revoked until it is approved again. **Re-approve** does that for a policy without PCR values. For a policy with PCR values, run `xkmsctl tpm policy update <name> --branch <branch> --reference-values <file>` for each branch. The file is a signed CoRIM.
 
 ## Secrets
 
@@ -54,18 +65,20 @@ A policy sets the conditions for using a key: PCR values, an object password, a 
 1. The first time, create it with a passphrase of at least 8 characters, or with a passkey.
 2. Store the recovery code. It is shown once.
 3. Later, unlock with the passphrase, the passkey or the xKey browser extension. If you lose them, choose **Use recovery code**.
-4. **Vault factors** adds, changes or removes ways to unlock. **Lock** closes the vault. **Remove** on a factor acts at once.
+4. **Vault factors** adds a passphrase or a passkey, changes a passphrase, and removes a factor. The server keeps the recovery code and the last passphrase or passkey. PIV cards, certificate keys and TPM keys are added with xKey or `xkmsctl`. **Lock** closes the vault. **Remove** on a factor acts at once.
 
 A recovery code works once. After you use it, store the new one.
 
-**Platform Secrets** stores sealed values for the platform. **OIDC Credentials** holds logins that the server keeps fresh; **Copy token** copies an access token. **SSH** generates and deletes SSH keys.
+**Add entry** stores a name, a username and a password. **Show** reveals a password. To delete an entry, type its name. An entry cannot be edited: delete it and add it again.
+
+**Platform Secrets** stores sealed values for the platform. **Show** reveals a value and **Reseal** seals it again. **OIDC Credentials** holds logins for other services. Add one with a device login or by importing a token. The server refreshes a login that can be refreshed; an imported long-lived token is not refreshed, so replace it before it expires. **Copy token** copies an access token. **SSH** generates and deletes SSH keys. To delete an item on these pages, type its name.
 
 ## Users and tenants
 
-- **Users** creates, enables, disables and deletes users. **Delete** acts at once; the console does not ask you to confirm.
+- **Users** enables, disables and deletes users. **Disable** and **Delete** act at once; the console does not ask you to confirm. **Creating a user fails today**: the server requires an email address, and the page has no field for one. Use `xkmsctl user register <username> --email <address>` instead. It creates a pending account and shows an activation link once. Send the link to the user.
 - Open a user to see the roles and passkeys, and to bind a certificate. A binding needs an end date and the thumbprint of the certificate's public key, which is not the certificate fingerprint. The page shows the command that prints it.
-- **Tenants** creates tenants. Open one to change its quotas and entitlements. Saving replaces all the values, and the page does not show the current ones.
-- Only an administrator of the system tenant can see or change a tenant's TPM mode.
+- **Tenants** lists tenants. Creating one fails with go-xkms v0.68.0-alpha and later: the server requires a first administrator, and the page has no field for one. Open a tenant to change its quotas and entitlements. Saving replaces all the values, and the page does not show the current ones.
+- Only a user of the system tenant can see or change a tenant's TPM mode. To see it, the role needs `tenants:read`; to change it, `tenants:set_tpm_mode`.
 
 ## System
 
@@ -82,7 +95,12 @@ A recovery code works once. After you use it, store the new one.
 | "Sign-in failed. Check your details and try again." | Check the email address, and that you use the passkey made for this server. The message is the same whether or not the account exists |
 | "Your certificate isn't recognised." | Ask your administrator to enroll the certificate |
 | "Your browser did not send a certificate" | Install the certificate in the browser, then reload the page and pick it |
-| "This server doesn't accept a new account for this email address" | Ask your administrator for an account |
+| "This server doesn't accept a new account for this email address" | If you already have a passkey, sign in with it. Otherwise ask your administrator for an account |
 | "Sign-in is not turned on for this server" | Ask your administrator |
+| "This server doesn't accept new passkeys" | Ask your administrator to create your account |
+| "The passkey prompt was closed before your passkey was created" | Choose **Create an account** again |
+| "Cannot list backends (needs backends:list)" on Certificates | The page could not list the backends. The text after the colon says why. If it is about access, ask your administrator for `backends:list` |
+| Most pages are missing from the menu | Open **Settings**. If it says "Could not load your session", the console is already trying again. If it does not recover, sign out and sign in again, or ask your administrator |
+| A certificate is missing from the list | The console leaves out a backend whose list fails, without a message. Compare with `xkmsctl`, or ask your administrator |
 | A page is missing | Your role or the server does not have it. See **Settings** |
 | A link opens a page with an access error | Your role does not allow that page |

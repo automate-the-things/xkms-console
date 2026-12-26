@@ -9,7 +9,7 @@ The console was imported from go-xkms, where it built against sibling directorie
 
 ## Shape
 
-- **Units.** The `Makefile` lists the web units and includes `build/web.mk`, which defines every web target. `web/app` is a GUI unit: it is built, tested and released. `test/integration/web` is a test unit: it is never released.
+- **Units.** The `Makefile` lists the web units and includes `build/web.mk`, which defines every web target. `web/app` is a GUI unit: it is built, tested and released unless it is skipped, as it is now. `test/integration/web` is a test unit: it is never released.
 - **One toolchain image.** Node, npm, the Playwright system libraries and trivy are in one image, built from `build/docker/devcontainer/Dockerfile`. Its tag is a hash of its inputs, so a changed pin gives a new image.
 - **Published dependencies.** go-xkms reaches this repository as npm packages from its releases, as a Go module from the module proxy, and as an xkmsd release binary, checked against a pinned SHA-256.
 - **Named skips.** A unit that cannot build yet is skipped by a variable with a fixed reason. CI shows each skip as a notice.
@@ -35,14 +35,20 @@ The console was imported from go-xkms, where it built against sibling directorie
 ## Trust boundaries
 
 - The Node archives and the base image are pinned by SHA-256. CI refuses an xkmsd version without a pinned SHA-256. The lock files hold the npm package hashes.
+- The Ubuntu packages in the image are not pinned. Two builds with the same hash can hold different versions of them.
 - trivy is pinned by version. Its archive is checked against the checksum file of the same release, so that check does not protect against a compromised release.
 - `APT_PROXY` and `NPM_REGISTRY` reach the image build only as BuildKit secrets, never as arguments or layers.
 - A tag whose commit is not on `main` cannot release.
+- Commands in the toolchain image run as a non-root user, without Linux capabilities, and on a copy of the checkout.
+- CI and the release find the published toolchain image by the hash of its inputs and pull it by the digest that the registry gives for that tag. The repository does not record the digest. When there is no such image, or the pull fails, the job builds the image from the checkout.
+- Only a workflow run on `main` publishes the toolchain image, after a vulnerability scan.
+- The CI, release and toolchain image workflows have no write permission by default. A job that writes gets only the write permission it needs. Their checkouts keep no credential.
+- The release workflow builds the bundle without network access. It checks the files and their checksums before it publishes them.
 
 ## Current limits
 
-- `web/app` is skipped with the reason `core-sdk-unpublished`. The pinned go-xkms release, v0.67.0-alpha, has neither npm package. Later releases have `@go-xkms/sdk`; none has `@go-xkms/svelte-auth`.
-- `CORE_SERVER_VERSION` is `none`, so the CI `e2e` job runs no test.
+- `web/app` is skipped with the reason `core-sdk-unpublished`. The pinned go-xkms release, v0.67.0-alpha, has neither npm package. Releases from v0.69.0-alpha on have `@go-xkms/sdk`; none has `@go-xkms/svelte-auth`.
+- `CORE_SERVER_VERSION` is `none`, although go-xkms releases carry the xkmsd binary, so the CI `e2e` job runs no test. A pin alone is not enough: see [live-e2e](../live-e2e/engineering.md#state).
 - No release is possible: `make dist` fails while every GUI unit is skipped.
 
 ## Not in scope

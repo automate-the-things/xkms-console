@@ -18,6 +18,12 @@ One Go binary, built with the window, holds the web console bundle and opens it 
 
 The window needs cgo and WebKit, so it is behind the `desktop` build tag. A binary without the tag holds no bundle. It resolves the connection, then reports that it has no GUI. This keeps the connection code buildable and testable without WebKit.
 
+## Rejected alternatives
+
+| Alternative | Reason |
+|---|---|
+| The window in every build, without a build tag | It needs cgo and WebKit. The connection code could then not be built or tested without them |
+
 ## Components
 
 | Part | Owner | Role |
@@ -30,7 +36,7 @@ The window needs cgo and WebKit, so it is behind the `desktop` build tag. A bina
 | `web/app/src/stores/sdkClient.ts` | here | The console's API client; chooses its base URL and token |
 | `pkg/config`, `pkg/server/loopback` | go-xkms | Loads the server configuration, runs the engine |
 
-The shell imports those two go-xkms packages and no other. It draws no screen of its own.
+The shell imports those two go-xkms packages and no other. It does not import the go-xkms Go SDK itself. The console makes its API calls through `@go-xkms/sdk`. The shell draws no screen of its own.
 
 ## Data flow
 
@@ -49,6 +55,9 @@ The console does not wait for step 3 before it draws. The sign-in screen can sho
 - The standalone token has the Admin role of the engine's system tenant. The Go code never writes it to a file and never logs it. The console keeps it in the web view's local storage. Everything that runs in the window can read it.
 - Bookmarks hold a name and a URL, never a credential. The shell creates the file readable only by its owner. It does not change the mode of a file that already exists.
 - The shell performs no cryptography. The engine does, in go-xkms.
+- In standalone mode the API listens only on 127.0.0.1, on a port that the system chooses. The token is 32 random bytes.
+- In remote mode the shell passes a URL and no token. The operator signs in to that xkmsd.
+- When the shell cannot resolve a connection, the launch ends with an error. It does not fall back to the other mode.
 
 ## Known gaps
 

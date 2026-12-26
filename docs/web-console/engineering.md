@@ -9,7 +9,7 @@ Design and consumed API: [architecture.md](architecture.md). Paths below are und
 
 | Script | Runs |
 |---|---|
-| `npm run dev` | The Vite development server on port 5174 |
+| `npm run dev` | The Vite development server, on port 5174 or the next free port |
 | `npm run lint` | The self-containment check |
 | `npm run typecheck` | `svelte-check`; a warning fails |
 | `npm run test` | Vitest with coverage |
@@ -40,6 +40,28 @@ Design and consumed API: [architecture.md](architecture.md). Paths below are und
 - `parseKeyDetailPath` in `src/lib/keyDetailTabs.ts` reads key routes. The older forms `/keys/<id>/<operation>`, `/keys/<id>/rotate` and `/keys/<id>/delete` redirect.
 - `parseDetailPath` in `src/lib/access.ts` reads user and tenant routes, and `detailPath` writes them.
 
+## Invariants
+
+- **One client.** `getSDKClient()` in `src/stores/sdkClient.ts` holds the only `XkmsClient`. No view builds a request path or calls `fetch`. The client fixes its base URL when it is created.
+- **The token is read for each request.** The client asks for it for every request that carries one; health, sign-in, registration and renewal calls carry none. A loopback token from the desktop shell is sent as it is; any other token comes from `getValidAccessToken()`.
+- **The console writes no token to browser storage itself.** `@go-xkms/svelte-auth` does; see [Persistence](architecture.md#persistence). In desktop standalone mode the console also keeps the loopback token on `window`.
+- **The session is in memory only.** `sessionStore` holds the answer of `auth.me()`. `App.svelte` loads it when the state is signed in and no session is loaded. `loadSession()` never throws: a failure leaves no session, so every `can()` is false. `App.svelte` calls it again as soon as it fails, with no pause and no limit, until it succeeds or the sign-in ends.
+- **Signed out, only two screens exist.** `App.svelte` shows them unless `authStore.status` is `authenticated`.
+- **Gates read the server's answer.** They use the session's permissions, capabilities and tenant, and for a key also its type and state; never a role name. They decide what is shown, not what is allowed.
+- **Set-up is safe to repeat.** `setupAuth()` configures the auth package once.
+
+In its v0.67.0-alpha source, the auth package keeps these rules:
+
+| Event | Result |
+|---|---|
+| A request with a token that has expired or expires within 60 seconds, when a refresh token is stored | The token is renewed first. Requests at the same time share one renewal. A token whose expiry cannot be read is sent as it is |
+| A 401 from a path under `/api/` or `/xkms/`, when a refresh token is stored | One renewal and one repeat of the request. This does not reach the console's calls: its client keeps the `fetch` from before the package replaced it, so the console shows the 401 as an error |
+| The server answers the renewal with any error status, 5xx included, or without a token | The session ends and the tokens are removed |
+| The network fails during the renewal | The session stays |
+| Sign-in, renewal or sign-out in another tab | This tab becomes signed in or signed out. The loaded session is not cleared or read again |
+
+The console does not call `validateSession`, so a stored token is not checked at start. After a page reload in a browser the sign-in screen shows first, although the tokens are still stored. That screen reads the server's capabilities, and this request takes the stored token. A valid token changes nothing, and the operator signs in again. An expired or nearly expired token is renewed when a refresh token is stored: success brings the session back without any action, an error status removes the tokens, and a network failure keeps them.
+
 ## Session and permissions
 
 `src/stores/session.svelte.ts`:
@@ -47,7 +69,7 @@ Design and consumed API: [architecture.md](architecture.md). Paths below are und
 | Function | Contract |
 |---|---|
 | `loadSession()` | Reads `auth.me()` into `sessionStore` |
-| `can(resource, action)` | True only when `permissions["<resource>:<action>"]` is `true`. False without a session |
+| `can(resource, action)` | True only when `permissions["<resource>:<action>"]` is `true`. False without a session. The console expects a server with role checks turned off to return every permission as `true` |
 | `hasCapability(name)` | Whether the server offers a feature |
 | `sessionTenant()` | The identity's tenant, or undefined |
 | `clearSession()` | Forgets the session, at sign-out |
@@ -57,8 +79,8 @@ The ways to gate:
 | Gate | Use | Effect |
 |---|---|---|
 | `itemVisible` in `src/lib/nav.ts` | Menu items | Hidden unless both the permission and the capability pass |
-| `GatedButton` | Actions on Passwords, Platform secrets, OIDC credentials and SSH | Disabled, with the reason in its title and for screen readers. TPM policies, Certificate authority and PIN do the same with their own code. Certificate detail replaces Delete with the reason as text |
-| `can()` around the control | Actions on Keys, Key detail, FROST, Image signing keys and Users | The control is left out |
+| `GatedButton` | Actions on Passwords, Platform secrets, OIDC credentials and SSH | Disabled, with the reason in its title and for screen readers. TPM policies, Certificate authority, PIN, Backends (**Show details**) and Dashboard (**Generate a key**) do the same with their own code. Certificate detail replaces Delete with the reason as text |
+| `can()` around the control | Actions on Keys, Key detail, FROST, Image signing keys and Users | The control is left out. On Key detail, a sentence takes the place of **Rotate** |
 | `src/lib/access.ts` | User and tenant detail | The tab or action is disabled, with a reason |
 | `src/lib/keyDetailTabs.ts` | Key detail | A tab is hidden. An operation is disabled, with a reason |
 
@@ -68,7 +90,8 @@ Confirmation differs by action:
 |---|---|
 | `TypedConfirm`, which asks for the exact name | Delete a password entry, platform secret, OIDC credential or SSH key; unbind an image signing key |
 | The view's own typed check | Delete a certificate or a TPM policy; revoke a certificate |
-| None: the action runs at once | Delete a key, a FROST key or a user; remove a vault factor; revoke a TPM policy |
+| A dialog with **Cancel** and **Rotate**, nothing to type | Rotate the TPM policy authority. The dialog says that approvals are lost; the server signs approved policies again |
+| None: the action runs at once | Rotate or delete a key; discard FROST dealer packages; delete a FROST key or a user; disable a user; remove a vault factor; revoke or re-approve a TPM policy or change its auto-unseal; reseal a platform secret; change a tenant's TPM mode, quotas or entitlements |
 
 `App.svelte` has no permission check per route. A view opened by its address shows the server's 403 as an error.
 
@@ -79,19 +102,19 @@ Confirmation differs by action:
 | View | Shown with | Actions and their permissions |
 |---|---|---|
 | Dashboard | always | Shows health, version, and clustered or standalone. The backend count needs `backends:list`; the key and certificate counts need that and `keys:list` or `certs:list`. With no keys, it shows a **Generate a key** link, disabled without `keys:create` |
-| Keys | `keys:list` | Generate needs `keys:create`, import needs `keys:import` |
+| Keys | `keys:list` | Generate needs `keys:create` and `backends:list`, import needs `keys:import` |
 | Key detail | `keys:list` | See [Key detail](#key-detail) |
-| FROST | `keys:list`, capability `frost` | `keys:create`, `keys:import`, `keys:verify`, `keys:delete` |
-| Image signing keys | `attestation_signing_keys:list` | `attestation_signing_keys:bind`, `get` |
+| FROST | `keys:list`, capability `frost` | Generate needs `keys:create`, Import `keys:import`, Verify `keys:verify`, Delete `keys:delete`. The capability means that the server is built with FROST, not that a FROST backend is configured. Generate sends `ed25519`, `secp256k1` or `p256`, which the server refuses; it accepts full names such as `FROST-Ed25519-SHA512`. The unit tests mock the client, so they do not show this |
+| Image signing keys | `attestation_signing_keys:list` | `attestation_signing_keys:bind`, `get`. The bind dialog lists keys without a backend, which the server refuses, so it always asks for a typed key ID |
 | Certificates, certificate detail | `certs:list` | Delete needs `certs:revoke` |
 | Certificate authority | capability `ca` | `certs:read`, `issue`, `revoke` |
-| TPM policies | capability `tpm_policies` | `tpm_policy:get`, `create`, `update`, `verify`, `rotate`, `revoke`, `delete`; binding a key needs `keys:create` |
+| TPM policies | capability `tpm_policies` | `tpm_policy:get`, `create`, `update`, `verify`, `rotate`, `revoke`, `delete`; binding a key needs `keys:create` and always uses the backend ID `tpm2` |
 | Passwords | `passwords:read`, capability `passwords` | `passwords:write`, `delete` |
 | Platform secrets | capability `platform` | Store `keys:create`, reveal `keys:get`, reseal `keys:update`, delete `keys:delete` |
 | OIDC credentials | `oidc_credentials:list`, capability `oidc_credentials` | `oidc_credentials:create`, `update`, `token`, `delete` |
 | SSH | `ssh:read`, capability `ssh` | `ssh:write`, `delete` |
-| Users, user detail | `users:list` | `users:create`, `read`, `enable`, `disable`, `delete`. Binding a certificate needs `users:update` |
-| Tenants, tenant detail | `tenants:list`, capability `tenants` | `tenants:set_quotas`, `set_entitlements`, `set_tpm_mode`. **+ Create** has no gate; the server refuses it |
+| Users, user detail | `users:list` | `users:create`, `read`, `enable`, `disable`, `delete`. Binding a certificate needs `users:update`. Every create fails today: the server requires an email address, which the page and the SDK's request type do not have |
+| Tenants, tenant detail | `tenants:list`, capability `tenants` | `tenants:set_quotas`, `set_entitlements`, `set_tpm_mode`. **+ Create** has no gate; the server refuses it when the role does not allow it. The server also requires a name, but **Create** needs only the tenant ID. From go-xkms v0.68.0-alpha on, every create fails: the server also requires a first administrator, which the page does not send |
 | Backends | `backends:list` | Details need `backends:read` |
 | PIN | `pin:read` | `pin:write` |
 | PIV | `piv:read` | None. Without `backends:list` the operator types the backend name |
@@ -128,8 +151,8 @@ Overview, Quotas and Entitlements need the capability `tenants`, and `tenants:re
 
 The server lists keys and certificates per backend, so both lists also need `backends:list`.
 
-- Certificates: `src/lib/certList.ts` reads every page of each backend. One failing backend is left out; when all fail, the view shows the error.
-- Keys: `KeysView.svelte` makes one list call per backend and does not follow pages. One failing backend fails the whole list.
+- Certificates: `src/lib/certList.ts` reads every page of each backend. One failing backend is left out without a message; when all fail, the view shows the error.
+- Keys: `KeysView.svelte` makes one list call per backend and does not follow pages. One failing backend fails the whole list. A row or a link opens the first loaded key with that ID, whatever its backend, so a key with the same ID on a second backend, or one past the first page, cannot be opened.
 
 ### Search
 
@@ -141,11 +164,50 @@ The server lists keys and certificates per backend, so both lists also need `bac
 
 ## Errors
 
-- A view shows a failed read in place. Many views add **Try again**; Keys, Certificates, FROST, Users and Tenants do not.
+- A view shows a failed read in place. Many views add **Try again**; Keys, key detail, Certificates, certificate detail, FROST, Image signing keys, Users, user detail, Tenants and tenant detail do not. Dashboard has **Check again** for the health status; for a failed count it says to reload the page.
 - A failed action shows in its dialog, in place, or as a toast. Deleting a key and enabling, disabling or deleting a user use a toast.
 - An unhandled rejection becomes a toast. A toast closes after 5 seconds.
 - A failed tenant read leaves the seal mark at "unknown" and does not end the session.
 - Sign-out always clears the local session, even when the server call fails.
+- A failed `auth.me()` shows its error only on Settings, as "Could not load your session", with **Reload session**. Because the load repeats at once, the error alternates with "Loading session…". Dashboard stays on "Loading your permissions…", and the gated menu items are missing.
+- The console's code writes no logs; the browser still reports unhandled errors in its own console. It sends no metrics or audit records of its own.
+
+Named errors. Unless the table says otherwise, the user sees the error's own message.
+
+| Error | From | When | What the user sees |
+|---|---|---|---|
+| `XkmsApiError` | SDK | The server answered with an error status | The server's message, else its error code, the status text, or "request failed with status N". Sign-in and registration show their own texts instead. Special cases are below |
+| `XkmsNetworkError` | SDK | No HTTP answer came | Its message. The sign-in and registration screens say "Can't reach the server" |
+| `VaultPasskeyPrfUnsupportedError` | SDK | The browser or security key lacks what a vault passkey needs, at creation or unlock | Its message, which suggests another security key, a current browser or the passphrase. No other factor is tried |
+| `VaultPasskeyUnavailableError` | SDK | A vault passkey cannot be used | Its message |
+| `XkeyExtensionUnavailableError` | SDK | **Unlock with xKey** without the extension | Its message, which says what to install |
+| `XkeyBridgeError` | SDK | xKey refuses or does not answer | Its message |
+| `OIDCDeviceLoginError` | SDK | A device login expired, or none is in progress | Its message, in the login dialog |
+| `CodexAuthParseError` | `src/lib/oidcCredential.ts` | The pasted `auth.json` cannot be used | What is wrong with it, without the pasted text |
+
+Status codes with their own handling:
+
+| Where | Status | What the user sees |
+|---|---|---|
+| Dashboard, readiness call | 503 | Unhealthy |
+| Certificate authority | 503 that says the CA is not set up | "No CA certificate yet" |
+| Passkey sign-in | any error status | "Sign-in failed. Check your details and try again." |
+| Certificate sign-in | 401, 403 | "Your certificate isn't recognised." |
+| Certificate sign-in | 400 | "Your browser did not send a certificate." |
+| Certificate sign-in | any other error status | "Certificate sign-in failed. Try again, and if it happens again ask your administrator." |
+| Registration, first call | 403 | "This server doesn't accept a new account for this email address." |
+| Registration, first call | 400, 409 | "The server couldn't accept these details." |
+| Registration | any other error status | "Account creation failed. Try again, and if it happens again ask your administrator." |
+| PIV, backend list | 403 | A field to type the backend name |
+
+Some failures show no error:
+
+| Failed read | What the user sees |
+|---|---|
+| A list in Search | No results from that list. For keys and certificates, none from the failing backend, or none at all if the backend list fails |
+| The chain of a certificate | "No chain is stored for this certificate." |
+| The key count of a TPM policy | "?" |
+| TPM policies in the **Generate** dialog of Keys | Only the policy "platform" |
 
 ## Tests
 
@@ -159,11 +221,33 @@ No make target and no CI job runs the first two tiers while `web/app` is skipped
 
 Coverage floors are 90 percent for statements, lines and functions, and 80 percent for branches. Branches are lower because the Svelte compiler adds branches that no source line has. `src/main.ts` and type files are not counted.
 
+### Coverage today
+
+The table names what no test in the first two tiers covers.
+
+| Area | Checked in | Not checked |
+|---|---|---|
+| Session | `session.test.ts`, `store_session_extra.test.ts`, `app_routing.test.ts` | The repeated load after a failure |
+| Tenant switcher | `tenant_switcher_seal.test.ts` | That the chosen tenant does not limit the lists |
+| Keys | `view1_keys.test.ts`, `comp_keydetail.test.ts`, `key_detail_tabs.test.ts` | The same key ID on two backends; keys past the first page |
+| FROST | `view3_frost.test.ts`, `view3_frost_import.test.ts` | Generation without dealer mode; a threshold of 1; a participant list whose length differs from the total; importing what **Copy** gives |
+| Contrast | `theme_contrast.test.ts`: the state text colours on the three base surfaces, in both themes | Other text, and rendered screens |
+
+These tests pass with a request that the server refuses, because the mock accepts it. [Views by area](#views-by-area) gives the server's rule.
+
+| Test file | Test | Request |
+|---|---|---|
+| `test/view3_frost.test.ts` | "sends the threshold, total, and dealer flag the server expects", "omits an empty key id and empty participants rather than sending blanks", "masks every secret share until the operator reveals it", "discards the packages on request so shares do not linger" | `algorithm: "ed25519"` |
+| `test/view_signing_keys.test.ts` | "binds a repository to an asymmetric key from the key list", "keeps a bind failure inside the dialog" | A key list without a backend |
+| `test/view2_users.test.ts` | "creates a user with the form fields and defaults" | No email address |
+| `e2e/mutations.spec.ts` | "Users: create sends the username/role/tenant shape and toasts success" | No email address |
+| `test/view2_tenants.test.ts` | "creates a tenant with the shared isolation default", "creates a tenant with a dedicated isolation type when selected" | No first administrator; refused from go-xkms v0.68.0-alpha on. The second test also sends an empty name, which v0.67.0-alpha and v0.70.12-alpha refuse |
+
 ### Mocked API tier
 
-- `installDefaultApiMocks` in `e2e/support/mockApi.ts` answers every call under `/api/v1`, `/xkms/v1` and `/health`. A read with no mock gets `{}`; a write with no mock gets 404. Install `mockOnce` and `mockError` overrides after the defaults.
+- `installDefaultApiMocks` in `e2e/support/mockApi.ts` answers every call under `/api/v1`, `/xkms/v1` and `/health`. A read with no mock gets `{}`; a write with no mock gets 404. The defaults ignore the query string, so a key list without `backend` succeeds here and fails on the server. An override ignores it too, unless its path names a query; then the path and the query must both match. Install `mockOnce` and `mockError` overrides after the defaults. The default for `GET /api/v1/platform/status` has no `names`, which the Platform Secrets page reads: a test that opens that page must override it.
 - `seedAuthenticated` in `e2e/support/mockAuth.ts` signs in through a fake desktop bridge and the real `bootstrapDesktop`.
-- `sign-in.spec.ts` compares `ALL_PERMISSIONS` with the permissions in the source. Add a new permission there. It finds only literal `can("x", "y")` calls and `requires` entries, so it misses the checks in `access.ts`, `keyDetailTabs.ts`, `TpmPoliciesView.svelte` and `SigningKeysView.svelte`. `ALL_PERMISSIONS` has no `attestation_signing_keys:list`, which `nav.ts` requires; by the code, this test fails until it is added.
+- `sign-in.spec.ts` compares `ALL_PERMISSIONS` (defined in `e2e/support/mockAuth.ts`) with the permissions in the source. Add a new permission to `ALL_PERMISSIONS`. It finds only literal `can("x", "y")` calls and `requires` entries, so it misses the checks in `access.ts`, `keyDetailTabs.ts`, `KeyDetail.svelte` (the access list), `DashboardView.svelte`, `TpmPoliciesView.svelte` and `SigningKeysView.svelte`. `ALL_PERMISSIONS` has no `attestation_signing_keys:list`, which `nav.ts` requires; by the code, this test fails until it is added.
 - The mocks prove what the console does with a response, not that the server sends it. The live tier is for that.
 
 | Variable | Default | Meaning |

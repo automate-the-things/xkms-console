@@ -13,6 +13,7 @@ Design: [architecture.md](architecture.md).
 | `WEB_UNITS` | `web/app:xkms-console` | GUI units, as `<directory>:<name>` |
 | `WEB_TEST_UNITS` | `test/integration/web:xkms-console-e2e` | Test units |
 | `WEB_SKIP.xkms-console` | `core-sdk-unpublished` | Skips the unit, with its reason |
+| `DIST_DIR` | `dist`, the default of `build/web.mk` | Build output directory inside each GUI unit |
 
 `build/web.mk` is a verbatim template. Set variables in the `Makefile`; do not edit the template.
 
@@ -22,11 +23,11 @@ Design: [architecture.md](architecture.md).
 |---|---|
 | `make web-check` | Fails on a malformed or duplicate unit, a directory outside the repository, a GUI unit name without the `WEB_NAME` prefix, an unknown skip name or reason, or an active unit without `package.json` or `package-lock.json` |
 | `make web-name` | Prints `WEB_NAME` |
-| `make web-skips` | Prints each skipped unit and the text of its reason. For `core-sdk-unpublished` that is `the core project publishes no SDK package` |
+| `make web-skips` | Prints each skipped unit and the text of its reason. For `core-sdk-unpublished` that is `the core project publishes no SDK package`. The text is fixed by the template and is out of date: `@go-xkms/sdk` is published, `@go-xkms/svelte-auth` is not |
 | `make web-assets VERSION=<v>` | Prints the release file names; nothing while every GUI unit is skipped. Fails without `VERSION` |
 | `make toolchain-hash` | Prints the hash of the image inputs |
 | `make toolchain-image` | Prints `xkms-console-toolchain:<hash>` |
-| `make docker-build-toolchain` | Builds that image |
+| `make docker-build-toolchain` | Builds that image. Reads the optional `APT_PROXY` and `NPM_REGISTRY` and passes them as build secrets |
 
 The hash covers the Dockerfile, `scripts/tool-pins.sh`, `scripts/install-trivy.sh` and `.trivy-version`.
 
@@ -52,6 +53,31 @@ IN_IMAGE_NETWORK=bridge scripts/in-toolchain-image.sh "$(make -s toolchain-image
 ```
 
 The script copies the checkout into the container. Files written there do not come back: a lock file from `make lock` or an archive from `make dist` is lost unless the command also writes it to standard output, as `deps-tar` and `dist-tar` do.
+
+The script reads these variables. It checks the form of each one except `CI_STACK_PREFIX` and stops with status 2 when it is wrong. It reads `CI_GO_CACHE_DIR` only with `CI_CACHE=on`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `IN_IMAGE_NETWORK` | `none` | `none` or `bridge` |
+| `IN_IMAGE_CPUS` | the CPU limit of the container the script runs in, rounded up, else the output of `nproc` | CPU limit |
+| `IN_IMAGE_MEMORY` | the memory limit of the container the script runs in, else `8g` | Memory limit, without swap |
+| `IN_IMAGE_UID` | `10001` | User and group ID in the container; `0` is refused |
+| `IN_IMAGE_SCRATCH` | `/var/tmp` | Directory for temporary files in the container, an absolute path |
+| `CI_CACHE` | `on` | `on` keeps Go caches between runs, `off` uses none |
+| `CI_CACHE_CLASS` | `pr` | `pr`, `mq` or `main`: which set of cache volumes to use |
+| `CI_GO_CACHE_DIR` | unset | A host directory, as an absolute path, for the caches in place of Docker volumes. The script creates `gobuild`, `golangci` and `gomod` there and changes their owner to `IN_IMAGE_UID` |
+| `CI_STACK_PREFIX` | `<checkout directory name>-ci-` | Prefix of the container and volume names |
+
+The command runs in `sh`. Of the caller's own variables, `CI` reaches it. Set any other variable inside the command. With `bridge`, the script also uses these when they are set, and does not check them:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DEVCACHE_GOPROXY` | unset | A Go module proxy to try before `https://proxy.golang.org`; the command sees both in `GOPROXY` |
+| `GOPRIVATE` | unset | Passed on: the Go module paths that do not use the proxy |
+| `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0` | unset | Passed on: one git configuration entry |
+| `TRIVY_DB_REPOSITORY`, `TRIVY_JAVA_DB_REPOSITORY`, `TRIVY_INSECURE` | unset | Passed on: the trivy settings for its database downloads |
+
+The web targets do not use Go, so the Go settings change nothing for them.
 
 `make clean` removes `bin/`, the three bundle directories, `web/app/coverage`, `.core/` and each `node_modules`. It leaves the archives in `build/` and the Playwright reports. The `desktop-*` targets are in [desktop-shell](../desktop-shell/engineering.md).
 
@@ -103,9 +129,13 @@ It exits with an error on any of these:
 
 The `lint` script of each unit runs it. The `lint` script of `test/integration/web` also runs `scripts/check-self-contained.test.mjs`. While `web/app` is skipped, the check runs once per `make lint`, over the whole repository.
 
+Those tests are the only ones that CI runs today. They cover a `file:` dependency that leaves the repository, is absolute or names nothing tracked; the `.deps/` and tracked-directory exceptions; `replace` lines in a `go.mod`; and tracked output under `dist/`, `node_modules/`, `.deps/` and the root `bin/`. They do not cover the command itself, with its `git ls-files` call and exit status, a failing `link:`, an override, or a tracked file under `coverage/`.
+
+The check does not look at a dependency given as a git or web address or as a bare path such as `../x`, nor inside a nested `overrides` object.
+
 ## CI
 
-[ci.yml](../../.github/workflows/ci.yml):
+[ci.yml](../../.github/workflows/ci.yml) runs on pull requests to `main`, on pushes to `main`, in the merge queue and by hand:
 
 | Job | Runs | Network |
 |---|---|---|
@@ -116,9 +146,18 @@ The `lint` script of each unit runs it. The `lint` script of `test/integration/w
 | `e2e` | Verifies and installs `.core/server/xkmsd`, then `make e2e`. With the pin at `none` it does neither, prints a notice and succeeds | yes |
 | `ci-gate`, shown as `CI Gate` | Fails unless every job above succeeded | no |
 
-[toolchain-image.yml](../../.github/workflows/toolchain-image.yml) publishes the image to ghcr.io on a push to `main`, when no image with that hash is there. [release.yml](../../.github/workflows/release.yml) builds a `v<version>` tag whose commit is on `main`, compares the files with `make web-assets`, and creates the GitHub release.
+[toolchain-image.yml](../../.github/workflows/toolchain-image.yml) publishes the image to ghcr.io on a push to `main` or a manual run on `main`, when no image with that hash is there. [release.yml](../../.github/workflows/release.yml) builds a `v<version>` tag whose commit is on `main`, compares the files with `make web-assets`, and creates the GitHub release.
 
-The image is scanned before it is published, and a critical or high finding that has a fix stops it. `scripts/npm-tar-exception.json` excepts the findings in the `tar` package that npm bundles. `scripts/trivy-npm-tar-exception.py` fails the scan once an npm release requires a fixed `tar`.
+[code-review.yml](../../.github/workflows/code-review.yml) reviews pull requests. It starts [code-review-claude.yml](../../.github/workflows/code-review-claude.yml) when the review route chooses Claude, when Codex is unavailable, or when the repository has no Codex token budget left or set. That workflow can also be started by hand, but it reviews only a head that the route or a Codex-unavailable marker gives to Claude. [failure-issue.yml](../../.github/workflows/failure-issue.yml) is called by `toolchain-image.yml` only. It keeps one open issue while publishing fails and closes it at the next successful run.
+
+The image is scanned before it is published, and a critical or high finding that has a fix stops it. `scripts/npm-tar-exception.json` excepts the findings in the `tar` package that npm bundles. `scripts/trivy-npm-tar-exception.py` fails the scan once an npm release requires a fixed `tar`, and when it has findings to except but cannot read the npm registry. `scripts/ci-image-history.sh` then refuses an image whose history or configuration holds a private address, an internal address of the runner or a credential. It names the history entry or the configuration, never the value.
+
+## Invariants
+
+- `lint`, `typecheck`, `unit` and `build` run without network access in CI.
+- The local tag of the toolchain image is the hash of its inputs. The published tag is `<hash>-main`.
+- A test unit is never in a release.
+- `make web-check`, and so `make deps` and `make lock`, refuses a skip reason that `build/web.mk` does not know. The other targets do not check it.
 
 ## Error semantics
 
