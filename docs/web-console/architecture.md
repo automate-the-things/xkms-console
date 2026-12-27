@@ -1,6 +1,6 @@
 # Web console: architecture
 
-> **Status: NORMATIVE** · Scope: `web/app`, the browser application, and the go-xkms API it consumes · Last verified: 2026-12-23
+> **Status: NORMATIVE** · Scope: `web/app`, the browser application, and the go-xkms API it consumes · Last verified: 2026-12-27
 > Conflicts with this document are defects. Fix them here first.
 
 This folder covers every console screen in [SPEC.md](../SPEC.md): `sign-in`, `console-shell`, `keys`, `certificates`, `tpm-policies`, `secrets-views`, `system-screens` and `web-console-access`.
@@ -42,9 +42,9 @@ go-xkms owns the API, the SDK client, token storage and renewal, and the passkey
 
 ## Data flow
 
-1. `main.ts` sets up authentication, starts the [desktop bridge](../desktop-shell/architecture.md) and mounts `App`.
+1. `main.ts` sets up authentication, starts the [desktop bridge](../desktop-shell/architecture.md) and mounts `App` without waiting for the bridge to answer.
 2. Signed out, `App` shows only the sign-in and registration screens, whatever the route.
-3. After sign-in, `App` reads the session with `auth.me()`: name, roles, permissions, capabilities and tenant.
+3. After sign-in, `App` reads the session with `auth.me()`: name, roles, permissions, capabilities and tenant. When that read fails, `App` repeats it at once, with no pause and no limit, until it succeeds or the sign-in ends.
 4. The shell builds the menu from the permissions and capabilities, and the route picks the view.
 5. A view calls the SDK. The client adds `Authorization: Bearer <token>`. The auth package supplies and renews the token; in the desktop's standalone mode the client sends the engine's own token as it is.
 
@@ -102,16 +102,16 @@ A screen that needs another call needs it in the go-xkms SDK first.
 | `sessionStorage`, `xkms.tenant` | The selected tenant |
 | `localStorage`, `xkms_token` and `xkms_refresh_token` | The access and refresh tokens. `@go-xkms/svelte-auth` writes and removes them |
 
-The session (name, roles, permissions and capabilities) is in memory only. So are the vault passwords that the page shows.
+The session (name, roles, permissions and capabilities) is in memory only. So are the passwords, platform secrets, recovery codes and key operation results that the page shows.
 
 ## Trust boundaries
 
 - **The server decides.** Hidden items and disabled controls help the operator; they protect nothing. A typed route still opens its view, and the server refuses its calls.
 - **Missing permission data fails closed.** Without a session every permission check is false.
 - **Sign-in reveals no account.** When the server refuses a passkey sign-in, the message does not say whether the account exists. An unreachable server and a browser without passkeys have their own messages.
-- **Vault unlock.** The xKey browser extension releases the PIV, certificate and TPM factors. Their secrets do not reach the page.
+- **Vault unlock.** The xKey browser extension releases the PIV, certificate and TPM factors. Their secrets do not reach the page. A passphrase and a passkey credential do pass through the page, which sends them to the server.
 - **Tenancy.** The server takes the tenant from the identity. The tenant switcher changes only the seal mark; it does not change which tenant's data the screens show.
-- **Secrets on screen.** Each vault password and platform secret stays hidden until the operator selects **Show** on that entry; several can be visible at once. Locking the vault drops every password shown, and discards one that is still on its way. A platform secret is masked while it is typed, unless the operator selects **Show value**. **Copy token** puts an OIDC access token on the clipboard; the page does not show or keep that token.
+- **Secrets on screen.** Each vault password and platform secret stays hidden until the operator selects **Show** on that entry; several can be visible at once. Locking the vault drops every password shown, and discards one that is still on its way. A platform secret is masked while it is typed, unless the operator selects **Show value**. **Copy token** puts an OIDC access token on the clipboard; the page does not show or keep that token. A decrypted text, a derived key, exported raw key material and a vault recovery code have no such step: the page shows them as soon as the server returns them.
 - **Page origin.** When xkmsd serves the console, it sends a Content Security Policy that allows only its own origin and refuses framing. It also turns off content-type sniffing and referrers. Cross-origin access to the API is off unless the server's configuration turns it on. The fonts are part of the bundle.
 - **Stored data is text.** Names, labels and other server data are drawn through Svelte, which escapes them. No view inserts raw HTML.
 - **Left to the server.** The console does not implement TLS, session lifetime, tenant isolation, rate limits or an audit record. Its input checks help the operator; they do not protect the server.
