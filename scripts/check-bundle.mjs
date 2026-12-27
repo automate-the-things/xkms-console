@@ -5,7 +5,9 @@
 //   - no index.html at the root, or an index.html that names no script;
 //   - a reference in index.html or in a style sheet that is not relative,
 //     leaves the bundle, has a backslash or an encoded separator in its path,
-//     or names a file that the bundle does not have;
+//     has a tab or a line break inside it, or names a file that the bundle
+//     does not have;
+//   - a reference in index.html with & in its path;
 //   - a symbolic link, or anything else that is neither a regular file nor a
 //     directory.
 //
@@ -93,14 +95,21 @@ export function refsOfCSS(text) {
 }
 
 // checkRef returns the problem of the reference ref in the bundle file from,
-// or null; files is the set of files of the bundle.
-export function checkRef(from, ref, files) {
+// or null; files is the set of files of the bundle. html says that ref is an
+// HTML attribute value, in which & can begin a character reference. Nothing is
+// decoded or removed before a rule reads the text: what a browser would read
+// differently is refused.
+export function checkRef(from, ref, files, html = false) {
   const value = ref.trim();
+  const shown = ref.replace(/[\t\n\r]/g, (c) => ({ "\t": "\\t", "\n": "\\n", "\r": "\\r" })[c]);
+  const problem = (why) => `${from}: "${shown}" ${why}`;
+  // A browser removes these from a URL, so this comes before data: and #.
+  if (/[\t\n\r]/.test(value)) return problem("has a tab or a line break inside it");
   if (/^data:/i.test(value) || value.startsWith("#")) return null;
-  const problem = (why) => `${from}: "${ref}" ${why}`;
   if (value.startsWith("/")) return problem("begins with /");
   if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return problem("has a scheme");
   const raw = value.replace(/[?#][\s\S]*$/, "");
+  if (html && raw.includes("&")) return problem("has & in its path");
   // A browser reads \ as / and keeps %2F and %5C inside one path segment, so
   // it does not ask for the file that the decoded path names.
   if (raw.includes("\\")) return problem("has a backslash in its path");
@@ -123,9 +132,9 @@ export function checkBundle(dir) {
   const { files, problems } = listFiles(dir);
   const known = new Set(files);
   const read = (rel) => readFileSync(path.join(dir, rel), "utf8");
-  const checkRefs = (from, refs) => {
+  const checkRefs = (from, refs, html) => {
     for (const ref of refs) {
-      const problem = checkRef(from, ref, known);
+      const problem = checkRef(from, ref, known, html);
       if (problem) problems.push(problem);
     }
   };
@@ -134,11 +143,11 @@ export function checkBundle(dir) {
     const text = read(INDEX);
     const namesScript = (r) => r.tag === "script" && r.attr === "src" && r.ref.trim() !== "";
     if (!tagRefs(text).some(namesScript)) problems.push(`${INDEX}: names no script`);
-    checkRefs(INDEX, refsOfHTML(text));
+    checkRefs(INDEX, refsOfHTML(text), true);
   } else {
     problems.push(`${INDEX}: is not at the root of the bundle`);
   }
-  for (const f of files) if (/\.css$/i.test(f)) checkRefs(f, refsOfCSS(read(f)));
+  for (const f of files) if (/\.css$/i.test(f)) checkRefs(f, refsOfCSS(read(f)), false);
   return problems;
 }
 
