@@ -84,7 +84,7 @@
           <button
             type="button"
             class="w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-base-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            class:text-primary={current === p.id}
+            class:text-verdigris-text={current === p.id}
             aria-expanded={isOpen}
             aria-controls="nav-place-{p.id}"
             aria-current={current === p.id ? "true" : undefined}

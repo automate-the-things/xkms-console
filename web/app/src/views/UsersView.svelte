@@ -141,7 +141,7 @@
           </tr>
         {/each}
         {#if users.length === 0}
-          <tr><td colspan="5" class="text-center text-base-content/60 py-6">No users.</td></tr>
+          <tr><td colspan="5" class="text-center text-base-content/70 py-6">No users.</td></tr>
         {/if}
       </tbody>
     </table>

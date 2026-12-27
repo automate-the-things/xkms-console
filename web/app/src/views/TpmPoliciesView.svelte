@@ -526,7 +526,7 @@
           placeholder="Description"
           bind:value={cDescription}
         />
-        <div role="tablist" class="tabs tabs-boxed">
+        <div role="tablist" class="tabs tabs-border">
           <button role="tab" class="tab" class:tab-active={!cAdvanced} aria-selected={!cAdvanced} onclick={() => (cAdvanced = false)}>
             Simple
           </button>

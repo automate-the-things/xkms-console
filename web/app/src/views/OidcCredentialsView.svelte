@@ -379,7 +379,7 @@
           </tr>
         {/each}
         {#if list.length === 0}
-          <tr><td colspan="6" class="text-center text-base-content/60 py-6">{empty}</td></tr>
+          <tr><td colspan="6" class="text-center text-base-content/70 py-6">{empty}</td></tr>
         {/if}
       </tbody>
     </table>
@@ -497,7 +497,7 @@
         />
       {/if}
       {#if cTpl.methods.length > 1}
-        <div role="tablist" class="tabs tabs-boxed">
+        <div role="tablist" class="tabs tabs-border">
           {#each cTpl.methods as m (m)}
             <button role="tab" class="tab" class:tab-active={cMethod === m} aria-selected={cMethod === m} onclick={() => (cMethod = m)}>
               {m === "device" ? "Device login" : "Import tokens"}
@@ -549,7 +549,7 @@
       <div class="space-y-3">
         <p class="text-sm">
           Open
-          <a class="link link-primary" href={login.verification_uri_complete || login.verification_uri} target="_blank" rel="noopener noreferrer">
+          <a class="link text-verdigris-text" href={login.verification_uri_complete || login.verification_uri} target="_blank" rel="noopener noreferrer">
             {login.verification_uri}
           </a>
           and enter this code:

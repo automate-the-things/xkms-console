@@ -320,7 +320,7 @@
     </section>
   {/if}
 
-  <div role="tablist" class="tabs tabs-bordered mb-4">
+  <div role="tablist" class="tabs tabs-border mb-4">
     <button role="tab" class="tab" class:tab-active={tab === "issue"} onclick={() => (tab = "issue")}>Issue</button>
     <button role="tab" class="tab" class:tab-active={tab === "csr"} onclick={() => (tab = "csr")}>Sign CSR</button>
     <button role="tab" class="tab" class:tab-active={tab === "revoke"} onclick={() => (tab = "revoke")}>Revoke and CRL</button>

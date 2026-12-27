@@ -215,7 +215,7 @@
           Already have a passkey?
           <button
             type="button"
-            class="link link-primary font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            class="link text-verdigris-text font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             onclick={() => navigateTo("/login")}
           >Sign in</button>
         </p>

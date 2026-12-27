@@ -219,7 +219,7 @@
             <p class="text-sm text-wax-text">Could not load {t.noun}: {s.error}. Reload the page to try again.</p>
           {:else}
             <p class="text-3xl font-semibold text-base-content">{s.count}</p>
-            <a class="link link-primary text-sm focus-visible:outline focus-visible:outline-2" href={t.href}>View {t.noun}</a>
+            <a class="link text-verdigris-text text-sm focus-visible:outline focus-visible:outline-2" href={t.href}>View {t.noun}</a>
           {/if}
         </div>
       </section>

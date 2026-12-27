@@ -171,7 +171,7 @@
 
 <Modal open={true} onClose={onClose} boxClass="modal-box max-w-2xl" labelledby="import-key-title">
     <h3 id="import-key-title" class="text-lg font-semibold mb-1">Import key</h3>
-    <p class="text-sm text-base-content/60 mb-4">
+    <p class="text-sm text-base-content/70 mb-4">
       Install externally generated key material under a wrapping key the
       backend issues.
     </p>
@@ -243,12 +243,12 @@
       <div class="space-y-3">
         <div>
           <div class="flex items-center justify-between mb-1">
-            <span class="text-xs uppercase text-base-content/60">Wrapping public key</span>
+            <span class="text-xs uppercase text-base-content/70">Wrapping public key</span>
             <button class="btn btn-ghost btn-xs" onclick={copyPEM}>Copy</button>
           </div>
           <pre class="bg-base-200 rounded p-2 text-xs overflow-x-auto max-h-40">{params.wrapping_public_key_pem}</pre>
         </div>
-        <div class="text-xs text-base-content/60">
+        <div class="text-xs text-base-content/70">
           Algorithm <span class="font-mono">{params.algorithm}</span>
           {#if params.expires_at}· expires {params.expires_at}{/if}
           {#if params.import_token}· single-use import token issued{/if}
@@ -288,7 +288,7 @@
             <input type="checkbox" />
             <div class="collapse-title text-sm font-medium">Wrap plaintext material here instead</div>
             <div class="collapse-content space-y-2">
-              <p class="text-xs text-base-content/60">
+              <p class="text-xs text-base-content/70">
                 The material transits this browser and the request body. Prefer
                 wrapping on the machine that already holds the key.
               </p>

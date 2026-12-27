@@ -12,7 +12,7 @@
 
 <!-- Tabs the role cannot open stay visible but disabled, with the reason as
      their title, so the user learns why rather than wondering where it went. -->
-<div role="tablist" class="tabs tabs-bordered mb-4">
+<div role="tablist" class="tabs tabs-border mb-4">
   {#each tabs as t (t.id)}
     <button
       type="button"

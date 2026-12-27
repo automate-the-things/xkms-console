@@ -225,7 +225,7 @@
           </tr>
         {/each}
         {#if keys.length === 0}
-          <tr><td colspan="6" class="text-center text-base-content/60 py-6">No FROST keys.</td></tr>
+          <tr><td colspan="6" class="text-center text-base-content/70 py-6">No FROST keys.</td></tr>
         {/if}
       </tbody>
     </table>

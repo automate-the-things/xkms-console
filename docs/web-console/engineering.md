@@ -1,6 +1,6 @@
 # Web console: engineering
 
-> **Status: NORMATIVE** · Scope: `web/app` routing, session, gating, views and tests · Last verified: 2026-12-23
+> **Status: NORMATIVE** · Scope: `web/app` routing, session, gating, views and tests · Last verified: 2026-12-27
 > Conflicts with this document are defects. Fix them here first.
 
 Design and consumed API: [architecture.md](architecture.md). Paths below are under `web/app/`.
@@ -231,7 +231,7 @@ The table names what no test in the first two tiers covers.
 | Tenant switcher | `tenant_switcher_seal.test.ts` | That the chosen tenant does not limit the lists |
 | Keys | `view1_keys.test.ts`, `comp_keydetail.test.ts`, `key_detail_tabs.test.ts` | The same key ID on two backends; keys past the first page |
 | FROST | `view3_frost.test.ts`, `view3_frost_import.test.ts` | Generation without dealer mode; a threshold of 1; a participant list whose length differs from the total; importing what **Copy** gives |
-| Contrast | `theme_contrast.test.ts`: the state text colours on the three base surfaces, in both themes | Other text, and rendered screens |
+| Contrast | `theme_contrast.test.ts`, `theme_tokens.test.ts`, `state_text_classes.test.ts`, `secrets_contrast.test.ts`: the colour pairs that `app.css` sets, from the tokens; `e2e/contrast.spec.ts`: rendered screens. See [Contrast checks](#contrast-checks) | Text over an image or gradient; dialogs that a screen opens; focus rings, which are not text |
 
 These tests pass with a request that the server refuses, because the mock accepts it. [Views by area](#views-by-area) gives the server's rule.
 
@@ -249,6 +249,15 @@ These tests pass with a request that the server refuses, because the mock accept
 - `seedAuthenticated` in `e2e/support/mockAuth.ts` signs in through a fake desktop bridge and the real `bootstrapDesktop`.
 - `sign-in.spec.ts` compares `ALL_PERMISSIONS` (defined in `e2e/support/mockAuth.ts`) with the permissions in the source. Add a new permission to `ALL_PERMISSIONS`. It finds only literal `can("x", "y")` calls and `requires` entries, so it misses the checks in `access.ts`, `keyDetailTabs.ts`, `KeyDetail.svelte` (the access list), `DashboardView.svelte`, `TpmPoliciesView.svelte` and `SigningKeysView.svelte`. `ALL_PERMISSIONS` has no `attestation_signing_keys:list`, which `nav.ts` requires; by the code, this test fails until it is added.
 - The mocks prove what the console does with a response, not that the server sends it. The live tier is for that.
+
+### Contrast checks
+
+Every text and fill pair reaches 4.5 in both themes, at rest and hovered. Two tiers check it.
+
+- From the tokens, in the unit tier, without a browser. `theme_contrast.test.ts` computes the ratio of each text colour that `app.css` sets on the surfaces it sits on: the state text colours on the three base surfaces, each fill with its content colour at rest and hovered, outline and ghost buttons, and the muted rules for labels, table headers, unselected tabs and placeholders, which use `--xkms-muted-text` (70%). `theme_tokens.test.ts` checks the token values and the theme choice. `state_text_classes.test.ts` reads the views and components: no `text-primary` or `link-primary` on text, no translucent text below `/70`, and every `class="tabs` list has `tabs-border`. `secrets_contrast.test.ts` checks that each `text-base-content/NN` on the secrets screens reaches 4.5 on each base surface.
+- On rendered screens, in the mocked API tier. `e2e/contrast.spec.ts` opens every screen in `xkms-light` and `xkms-dark`, signed in with each list holding a row, and the sign-in and registration screens signed out. In the page, it takes every visible, enabled element with its own text, composites the background colours behind it through a canvas, which resolves oklch, `color-mix()` and alpha, and fails on a ratio below 4.5. It then hovers each link, button and tab and measures it again, with reduced motion so that no transition is caught halfway. It measures input placeholders through `::placeholder`, and the info, success and error toasts. On the screens with tab lists, it fails when the selected tab looks the same as an unselected one on everything but the text colour: borders, pseudo-element borders, background, shadow, decoration and weight. It skips text over a background image or gradient. It uses no package beyond `@playwright/test`.
+
+Like the rest of `web/app`, neither tier runs in CI while the unit is skipped.
 
 | Variable | Default | Meaning |
 |---|---|---|

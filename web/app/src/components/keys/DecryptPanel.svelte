@@ -86,7 +86,7 @@
 </script>
 
 <div class="space-y-3">
-  <p class="text-xs text-base-content/60">
+  <p class="text-xs text-base-content/70">
     AEAD decryption on the server. Authentication is part of the operation: a
     wrong tag, nonce, or additional data fails the request rather than
     returning garbage plaintext.
@@ -147,7 +147,7 @@
   {#if plaintextB64 !== null}
     <div>
       <div class="flex items-center justify-between mb-1">
-        <span class="text-xs uppercase text-base-content/60">Plaintext</span>
+        <span class="text-xs uppercase text-base-content/70">Plaintext</span>
         <div class="flex gap-1">
           {#if decoded !== null}
             <button class="btn btn-ghost btn-xs" onclick={() => (showAsText = !showAsText)}>

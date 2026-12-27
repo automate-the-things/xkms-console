@@ -39,7 +39,7 @@
 </script>
 
 {#if rows.length === 0}
-  <div class="text-sm text-base-content/60 py-6 text-center">{emptyMessage}</div>
+  <div class="text-sm text-base-content/70 py-6 text-center">{emptyMessage}</div>
 {:else}
   <div class="overflow-x-auto">
     <table class="table table-sm">

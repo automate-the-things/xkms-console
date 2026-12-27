@@ -180,7 +180,7 @@
         {/each}
         {#if bindings.length === 0}
           <tr>
-            <td colspan="5" class="text-center text-base-content/60 py-6">
+            <td colspan="5" class="text-center text-base-content/70 py-6">
               No repository has its own signing key; every repository is signed by the tenant release key.
             </td>
           </tr>
