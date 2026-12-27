@@ -1,6 +1,6 @@
 # Live-server tests: engineering
 
-> **Status: NORMATIVE** · Scope: `test/integration/web`, the browser tests against a real xkmsd · Last verified: 2026-12-23
+> **Status: NORMATIVE** · Scope: `test/integration/web`, the browser tests against a real xkmsd · Last verified: 2026-12-27
 > Conflicts with this document are defects. Fix them here first.
 
 These tests drive the console that a real xkmsd serves at `/ui/`. No API call is intercepted. The tests with a mocked API are in [web-console](../web-console/engineering.md#tests).
@@ -38,9 +38,10 @@ The server's settings are in [config.yaml](../../test/integration/web/config.yam
 1. Playwright starts `run-server.sh`. It waits up to 180 seconds for `/health`.
 2. When `XKMS_XKMSD_BIN` is unset, the script first runs `make build-web`, unless `XKMS_SKIP_WEB_BUILD` skips it, and then builds the server. This needs Node and npm for the bundle, and Go and a C compiler for the server. The toolchain image installs neither Go nor a C compiler by name, so a run there needs `XKMS_XKMSD_BIN`, set inside the command: `scripts/in-toolchain-image.sh` does not pass it on. The script then deletes the data of the last run under `.runtime/`.
 3. `xkmsd init` creates the barrier, the administrator credential and the TLS certificate. The PIN is passed in the environment, not in the configuration file.
-4. The server starts sealed, and the script unseals it.
-5. The tests run with one worker and no retry. Each has 60 seconds.
-6. After the tests, Playwright stops the script and the server. If the script exits by itself, it stops the server.
+4. The server starts sealed, and `open-server-barrier.sh` unseals it. That script calls `curl`, which the toolchain image does not install by name.
+5. When `/health` answers, Playwright starts the tests. `/ui/` can still answer 503 for a moment then, and the tests do not load a page again. A first test can fail for this reason.
+6. The tests run with one worker and no retry. Each has 60 seconds.
+7. After the tests, Playwright stops the script and the server. If the script exits by itself, it stops the server.
 
 ## Invariants
 
@@ -53,7 +54,12 @@ Playwright writes `test-results/` and an HTML report in `playwright-report/`, bo
 
 `scripts/in-toolchain-image.sh` works on a copy, so these files do not come back from it. The CI job runs through that script and uploads nothing. Only the printed output remains.
 
-Playwright shows the output of the script and the server in its own output. The script's own lines start with `[run-server]`. The server logs JSON at `info`.
+Playwright shows the output of the script and the server in its own output. The script's own lines start with `[run-server]`, and those of the unseal step with `open-server-barrier:`. The server logs JSON at `info`, with some plain text lines between.
+
+From this checkout, the script fails with one of these messages:
+
+- `No rule to make target 'build-web'`, when `XKMS_XKMSD_BIN` is unset.
+- `open-server-barrier.sh: No such file or directory`, when it is set. The server has started by then, and the script stops it.
 
 `[run-server] web/dist/index.html missing after build-web; the UI would not be embedded` means that `make build-web` succeeded but left no bundle to embed. The script then exits with status 1.
 
@@ -81,6 +87,8 @@ The script stops at the first foreground command that fails. The server runs in 
 | `typecheck` | `tsc --noEmit` |
 | `e2e`, `e2e:headed`, `e2e:debug` | Playwright: headless, with a window, in the debugger |
 | `install:browsers` | Installs Chromium |
+
+`make e2e` first downloads the default browsers of the pinned Playwright, not only Chromium, and then runs `e2e`. It needs a network and the packages that `make deps` installs.
 
 ## Safety
 
