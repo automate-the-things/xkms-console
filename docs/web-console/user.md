@@ -69,9 +69,9 @@ A revoked policy stays revoked until it is approved again. **Re-approve** does t
 
 A recovery code works once. After you use it, store the new one.
 
-**Add entry** stores a name, a username and a password. **Show** reveals a password. To delete an entry, type its name. An entry cannot be edited: delete it and add it again.
+**Add entry** stores a name, a username and a password. **Show** reveals a password. An entry cannot be edited: note what you want to keep, delete it and add it again. A deleted entry cannot be restored. To delete it, type its name.
 
-**Platform Secrets** stores sealed values for the platform. **Show** reveals a value and **Reseal** seals it again. **OIDC Credentials** holds logins for other services. Add one with a device login or by importing a token. The server refreshes a login that can be refreshed; an imported long-lived token is not refreshed, so replace it before it expires. **Copy token** copies an access token. **SSH** generates and deletes SSH keys. To delete an item on these pages, type its name.
+**Platform Secrets** stores sealed values for the platform. **Show** reveals a value and **Reseal** seals it again. **OIDC Credentials** holds logins for other services. Add one with a device login or by importing a token. The server refreshes a login that can be refreshed; an imported long-lived token is not refreshed, so replace it before it expires. **Copy token** copies an access token. **SSH** generates and deletes SSH keys. A deleted platform secret or SSH key cannot be restored, and clients that sign in with the SSH key stop working. When you delete an OIDC login, the consumers that use it get no more access tokens. To delete an item on these pages, type its name.
 
 ## Users and tenants
 
