@@ -22,6 +22,7 @@ No feature is complete: CI does not build or test `web/app` or the desktop shell
 - **web-console-access** — invitations, creating users and tenants, and role gating on every user and tenant control — [#12](../../issues/12) — blocked for invitations only: the go-xkms SDK has no invitation client
 - **secrets-views** — text with sufficient contrast on every screen — [#5](../../issues/5) — open
 - **desktop-shell** — current first-party dependencies, then the move to go-xkms as the desktop app of `xkmsctl` — [#3](../../issues/3), [#13](../../issues/13), [#30](../../issues/30) — open; the move is blocked: go-xkms [#4055](https://github.com/automate-the-things/go-xkms/issues/4055)
+- **desktop-shell** — the user that the launch token signs in — [#24](../../issues/24) — blocked: [#11](../../issues/11) for the test with the built console
 - **docs-match-main** — the documentation describes what main does today — [#14](../../issues/14) — open
 
 ## Next
@@ -31,6 +32,7 @@ No feature is complete: CI does not build or test `web/app` or the desktop shell
 - **keys** — the key, FROST and image signing key screens tested in CI, and algorithm lists read from the server — [#11](../../issues/11), [#32](../../issues/32) — blocked: `standalone-build`
 - **certificates** — the certificate and certificate authority screens tested in CI — [#11](../../issues/11) — blocked: `standalone-build`
 - **tpm-policies** — the TPM policy screen tested in CI — [#11](../../issues/11) — blocked: `standalone-build`
+- **console-shell**, **keys**, **certificates**, **tpm-policies**, **secrets-views** — the open requirements of these rows, and one copy of each shared function — [#26](../../issues/26) — blocked: `standalone-build`
 - **system-screens** — the backends, PIN and PIV screens tested in CI — [#11](../../issues/11) — blocked: `standalone-build`
 
 ## Later
