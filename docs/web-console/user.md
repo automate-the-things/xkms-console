@@ -24,7 +24,7 @@ If you reload the page, the console can ask you to sign in again. To end your se
 
 ## Find your way
 
-- **Search**, or Ctrl K (Cmd K on a Mac), finds pages, keys, certificates, TPM policies and users. A result opens the page that lists the item, not the item itself. Only the first page of keys and certificates of each backend is searched, and only if your role has `backends:list`. A list that fails to load is left out without a message.
+- **Search**, or Ctrl K (Cmd K on a Mac), finds pages, keys, certificates, TPM policies and users. A result opens the page that lists the item, not the item itself. Only the first page of keys and certificates of each backend is searched, and only if your role has `backends:list`. A list that fails to load is left out without a message. The results follow your typing after a short delay: press Enter only when they match what you typed.
 - The lock in the top bar shows whether the tenant's storage is sealed, unsealed or unknown.
 - **Dashboard** opens first. It shows whether the service is healthy, its version, and how many keys, certificates and backends you can list.
 - The tenant list appears when you can see more than one tenant. It changes the lock only, not the data on the pages.
@@ -37,6 +37,7 @@ If you reload the page, the console can ask you to sign in again. To end your se
 - **The list shows only the first page of each backend**, 25 entries by default. A key that is not in the list cannot be opened in the console, by search or by link. The count on the Dashboard includes it.
 - **Import a key**: choose **Import** and follow the steps.
 - **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why. **Transfer** and **Attestation** do not check your role or the key type: they show the server's error after you try. When the current version of the key is retired, every operation is disabled. When it is disabled, only **Verify** can work. **Versions** shows the state of each version; the console cannot change it.
+- **Decrypt data that is not text**: choose **Show base64** before you choose **Copy**. The page first shows the result as text, and **Copy** then copies altered bytes when the data is not text.
 - **Export raw key material**: this shows the key as plain text on the page. Under **Operations**, **Attestation**, choose **Export material**. This works only for an exportable symmetric key on a backend that allows it, and the section is missing without `keys:export`. To move a key, prefer the wrapped export under **Transfer**.
 - **Rotate a key**: the console does not ask you to confirm. Open the key, go to **Policy** and choose **Rotate**. The key is rotated at once. Earlier versions still decrypt and verify. If the key has a certificate, issue a new one: the old one still certifies the earlier version.
 - **Delete a key**: the console does not ask you to confirm, so check the key ID and the backend first. Open the key, go to **Lifecycle** and choose **Delete**. The key is deleted at once.
@@ -100,6 +101,8 @@ A recovery code works once. After you use it, store the new one. Recovery does n
 | "This server doesn't accept new passkeys" | Ask your administrator to create your account |
 | "The passkey prompt was closed before your passkey was created" | Choose **Create an account** again |
 | "Cannot list backends (needs backends:list)" on Certificates | The page could not list the backends. The text after the colon says why. If it is about access, ask your administrator for `backends:list` |
+| The page stays empty | The browser may block stored data for this address. Allow it, then reload the page |
+| "This screen is planned for a later delivery phase", under the title "Not found" | The address is wrong. Choose a page from the menu |
 | Most pages are missing from the menu | Open **Settings**. If it says "Could not load your session", the console is already trying again. If it does not recover, sign out and sign in again, or ask your administrator |
 | **Keys** shows only an error | The page needs `backends:list`, and it shows no key when the list of one backend fails. Read the error, then ask your administrator |
 | A certificate is missing from the list | The console leaves out a backend whose list fails, without a message. Compare with `xkmsctl`, or ask your administrator |
