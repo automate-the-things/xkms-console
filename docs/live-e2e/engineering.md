@@ -5,9 +5,11 @@
 
 These tests drive the console that a real xkmsd serves at `/ui/`. No API call is intercepted. The tests with a mocked API are in [web-console](../web-console/engineering.md#tests).
 
+A server with a barrier starts sealed: it answers on its port, but it serves `/health` only after it is unsealed with the barrier's passphrase. In these tests the passphrase is the security officer PIN. An operator is a user account of the console.
+
 ## State
 
-The suite is linted and type-checked. It does not run from this repository, for two reasons.
+The suite is linted and type-checked; the command is in [Commands](#commands). The tests do not run from this repository, for two reasons.
 
 - `CORE_SERVER_VERSION` in `scripts/core-pins.sh` is `none`, so the CI job skips it. The job's notice says that go-xkms publishes no server release. That is out of date: its releases carry `xkmsd-<version>-linux-amd64`. `make e2e` does not check that value: it starts the suite, which fails for the next reason.
 - `run-server.sh` needs parts of go-xkms that this repository does not have:
@@ -20,6 +22,20 @@ The suite is linted and type-checked. It does not run from this repository, for 
 CI installs the pinned server as `.core/server/xkmsd` and `make e2e` exports `CORE_SERVER_DIR`. `run-server.sh` does not read `CORE_SERVER_DIR`; it reads `XKMS_XKMSD_BIN`. A pin alone therefore does not make the suite run.
 
 The server binary must have the console bundle embedded. The bundle is compiled in, not read at run time. A released xkmsd embeds the bundle committed in go-xkms, so a run against it tests that bundle and not the console in this checkout.
+
+## Commands
+
+Lint and type-check the suite, from the root of the repository. The [quick start](../../README.md#quick-start) says what you need:
+
+```bash
+make docker-build-toolchain
+IN_IMAGE_NETWORK=bridge scripts/in-toolchain-image.sh "$(make -s toolchain-image)" \
+  make deps lint typecheck
+```
+
+`make lint` and `make typecheck` do not start a server. `make typecheck` needs the packages that `make deps` installs, in the same command: without them it fails with `tsc: not found`.
+
+`make e2e` starts the suite. It also needs the packages of `make deps` in the same command, and network access for the browsers. It fails today; [Output and errors](#output-and-errors) has the messages. The container sees only a copy of the checkout, so a binary for `XKMS_XKMSD_BIN` must be inside the checkout.
 
 ## Configuration
 
@@ -59,7 +75,15 @@ Playwright shows the output of the script and the server in its own output. The 
 From this checkout, the script fails with one of these messages:
 
 - `No rule to make target 'build-web'`, when `XKMS_XKMSD_BIN` is unset.
+- `go: cannot find main module`, when it is unset and `XKMS_SKIP_WEB_BUILD` skips `make build-web`. The root of this repository is not a Go module. Without Go, the message is `go: command not found`.
 - `open-server-barrier.sh: No such file or directory`, when it is set. The server has started by then, and the script stops it.
+
+Playwright then prints `Process from config.webServer was not able to start` with the exit code of the script.
+
+Two other messages come from the setup:
+
+- `No such file or directory` after the value of `XKMS_XKMSD_BIN`: there is no file at that path. A relative path starts at `test/integration/web`.
+- `https://localhost:18463/health is already used`: a server answers there already. Stop it. The `reuseExistingServer` that the message proposes breaks the first [invariant](#invariants).
 
 `[run-server] web/dist/index.html missing after build-web; the UI would not be embedded` means that `make build-web` succeeded but left no bundle to embed. The script then exits with status 1.
 
@@ -80,6 +104,8 @@ The script stops at the first foreground command that fails. The server runs in 
 - `make typecheck` checks the types of these files, so it does not find a step that no longer fits the screens.
 
 ## npm scripts
+
+In `test/integration/web`, `npm run <script>` runs these. All but `lint` need the installed packages. The Playwright scripts do not install a browser: run `install:browsers` first.
 
 | Script | Runs |
 |---|---|
