@@ -24,7 +24,7 @@ If you reload the page, the console can ask you to sign in again. To end your se
 
 ## Find your way
 
-- **Search**, or Ctrl K (Cmd K on a Mac), finds pages, keys, certificates, TPM policies and users. A result opens the page that lists the item, not the item itself. Only the first page of keys and certificates of each backend is searched.
+- **Search**, or Ctrl K (Cmd K on a Mac), finds pages, keys, certificates, TPM policies and users. A result opens the page that lists the item, not the item itself. Only the first page of keys and certificates of each backend is searched, and only if your role has `backends:list`. A list that fails to load is left out without a message.
 - The lock in the top bar shows whether the tenant's storage is sealed, unsealed or unknown.
 - **Dashboard** opens first. It shows whether the service is healthy, its version, and how many keys, certificates and backends you can list.
 - The tenant list appears when you can see more than one tenant. It changes the lock only, not the data on the pages.
@@ -36,23 +36,23 @@ If you reload the page, the console can ask you to sign in again. To end your se
 - **Same key ID on two backends**: the console always opens the first one, whichever row you choose. Check the backend on the key page before you rotate or delete. Use `xkmsctl` with `--backend` for the other key.
 - **The list shows only the first page of each backend**, 25 entries by default. A key that is not in the list cannot be opened in the console, by search or by link. The count on the Dashboard includes it.
 - **Import a key**: choose **Import** and follow the steps.
-- **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why. **Transfer** and **Attestation** are the exception: they open whatever your role or the key type, and show the server's error after you try.
-- **Export raw key material**: under **Operations**, **Attestation**, choose **Export material**. The key appears as plain text on the page. This works only for an exportable symmetric key on a backend that allows it, and the section is missing without `keys:export`. To move a key, prefer the wrapped export under **Transfer**.
-- **Rotate a key**: open the key, go to **Policy** and choose **Rotate**. The key is rotated at once; the console does not ask you to confirm. Earlier versions still decrypt and verify. If the key has a certificate, issue a new one: the old one still certifies the earlier version.
-- **Delete a key**: open the key, go to **Lifecycle** and choose **Delete**. The key is deleted at once; the console does not ask you to confirm.
-- **FROST** lists the threshold key shares that the server stores. The server must have its FROST backend enabled. You can copy a group public key, check a finished signature with **Verify**, and add one participant's share with **Import**. **Import** needs the complete key package as JSON and replaces a stored key with the same ID. **Delete** acts at once, without confirmation.
+- **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why. **Transfer** and **Attestation** do not check your role or the key type: they show the server's error after you try. When the current version of the key is retired, every operation is disabled. When it is disabled, only **Verify** can work. **Versions** shows the state of each version; the console cannot change it.
+- **Export raw key material**: this shows the key as plain text on the page. Under **Operations**, **Attestation**, choose **Export material**. This works only for an exportable symmetric key on a backend that allows it, and the section is missing without `keys:export`. To move a key, prefer the wrapped export under **Transfer**.
+- **Rotate a key**: the console does not ask you to confirm. Open the key, go to **Policy** and choose **Rotate**. The key is rotated at once. Earlier versions still decrypt and verify. If the key has a certificate, issue a new one: the old one still certifies the earlier version.
+- **Delete a key**: the console does not ask you to confirm, so check the key ID and the backend first. Open the key, go to **Lifecycle** and choose **Delete**. The key is deleted at once.
+- **FROST** lists the threshold key shares that the server stores. The server must have its FROST backend enabled. You can copy a group public key, check a finished signature with **Verify**, and add one participant's share. Adding a share replaces a stored key with the same ID. Choose **Import** and paste the complete key package as JSON. **Delete** acts at once, without confirmation.
 - **FROST: what does not work yet.** **Generate** fails: the server refuses the algorithm names that the page sends, and with dealer mode off it also needs a participant number that the page does not ask for. The console cannot sign with a FROST key, export its package, show a detail page for it, generate one without a dealer, or replace or refresh its shares.
 - **Image signing keys** sets which key signs a repository. In **Bind**, type the key ID: the console cannot list the keys there today. **Resolve** shows the key for a repository name. To unbind a key, type the repository name.
 
 ## Certificates
 
-- **Certificates** lists them. Open one to see its chain, download it as PEM or as a TLS bundle, or delete it.
-- **Certificate Authority** issues a certificate, signs a certificate request, revokes by serial number, and downloads the CA chain and the revocation list. To revoke, type the serial number again. **Check status** says whether a serial number is revoked; it needs `certs:read`.
+- **Certificates** lists them. Open one to see its chain, download it as PEM or as a TLS bundle, or delete it. To delete it, you need `certs:revoke`, and you type its name. The key is kept.
+- **Certificate Authority** issues a certificate, signs a certificate request, revokes by serial number, and downloads the CA chain and the revocation list. A revocation cannot be undone. To revoke, type the serial number again. **Check status** says whether a serial number is revoked; it needs `certs:read`.
 - **Issue** gives you the certificate only, not a private key, although the page says that the key is returned. If you hold the key, use **Sign CSR**.
 
 ## TPM policies
 
-A policy sets the conditions for using a key: PCR values, an object password, a TPM locality. Choose **Create policy**, then **Bind key** to make a key that follows it. The new key is ECDSA P-256 or RSA 2048, on the backend `tpm2`. **Verify** checks a policy. **Revoke** acts at once, without confirmation. To delete a policy, type its name.
+A policy sets the conditions for using a key: PCR values, an object password, a TPM locality. Choose **Create policy**, then **Bind key** to make a key that follows it. The new key is ECDSA P-256 or RSA 2048, on the backend `tpm2`. **Verify** checks a policy. **Revoke** acts at once, without confirmation. Deleting a policy cannot be undone, and the keys and sealed objects bound to it must be unbound first. To delete it, type its name.
 
 Rotating the policy authority signs every approved policy again, and the keys keep working. The console's dialog says that you must approve the policies again, which is not correct.
 
@@ -69,9 +69,9 @@ A revoked policy stays revoked until it is approved again. **Re-approve** does t
 
 A recovery code works once. After you use it, store the new one.
 
-**Add entry** stores a name, a username and a password. **Show** reveals a password. To delete an entry, type its name. An entry cannot be edited: delete it and add it again.
+**Add entry** stores a name, a username and a password. **Show** reveals a password. An entry cannot be edited: note what you want to keep, delete it and add it again. A deleted entry cannot be restored. To delete it, type its name.
 
-**Platform Secrets** stores sealed values for the platform. **Show** reveals a value and **Reseal** seals it again. **OIDC Credentials** holds logins for other services. Add one with a device login or by importing a token. The server refreshes a login that can be refreshed; an imported long-lived token is not refreshed, so replace it before it expires. **Copy token** copies an access token. **SSH** generates and deletes SSH keys. To delete an item on these pages, type its name.
+**Platform Secrets** stores sealed values for the platform. **Show** reveals a value and **Reseal** seals it again. **OIDC Credentials** holds logins for other services. Add one with a device login or by importing a token. The server refreshes a login that can be refreshed; an imported long-lived token is not refreshed, so replace it before it expires. **Copy token** copies an access token. **SSH** generates and deletes SSH keys. A deleted platform secret or SSH key cannot be restored, and clients that sign in with the SSH key stop working. When you delete an OIDC login, the consumers that use it get no more access tokens. To delete an item on these pages, type its name.
 
 ## Users and tenants
 
@@ -101,6 +101,7 @@ A recovery code works once. After you use it, store the new one.
 | "The passkey prompt was closed before your passkey was created" | Choose **Create an account** again |
 | "Cannot list backends (needs backends:list)" on Certificates | The page could not list the backends. The text after the colon says why. If it is about access, ask your administrator for `backends:list` |
 | Most pages are missing from the menu | Open **Settings**. If it says "Could not load your session", the console is already trying again. If it does not recover, sign out and sign in again, or ask your administrator |
+| **Keys** shows only an error | The page needs `backends:list`, and it shows no key when the list of one backend fails. Read the error, then ask your administrator |
 | A certificate is missing from the list | The console leaves out a backend whose list fails, without a message. Compare with `xkmsctl`, or ask your administrator |
 | A page is missing | Your role or the server does not have it. See **Settings** |
 | A link opens a page with an access error | Your role does not allow that page |
