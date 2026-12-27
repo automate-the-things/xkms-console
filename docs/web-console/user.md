@@ -47,18 +47,25 @@ A backend is a key store of the server. Each key and each certificate is on one 
 
 ## Keys
 
-- **Generate a key**: open **Keys**, choose **+ Generate**, enter a key ID, and pick the backend and key type.
+- **Generate a key**: open **Keys**, choose **+ Generate**, enter a key ID, and pick the backend and key type. You need `backends:list` as well as `keys:create`. Leave **TPM policy** at **platform** unless the key must follow a policy of your own. Select **Exportable** only if the raw key may leave the backend.
 - **Same key ID on two backends**: the console always opens the first one, whichever row you choose. Check the backend on the key page before you rotate or delete. Use `xkmsctl` with `--backend` for the other key.
 - **The list shows only the first page of each backend**, 25 entries by default. A key that is not in the list cannot be opened in the console, by search or by link. The count on the Dashboard includes it.
-- **Import a key**: choose **Import** and follow the steps.
+- **Import a key**: have the key material ready on the machine that holds it, and a tool there that can wrap it.
+  1. Choose **Import**. Enter the backend, the key ID, the key type and the wrapping algorithm, then choose **Get wrapping parameters**.
+  2. Copy the wrapping public key. On the machine that holds the key, wrap the key with it and with the algorithm shown. If an expiry time is shown, finish before it. Choose **Continue**.
+  3. Paste the wrapped key as base64, or load it from a file. Choose **Import key**.
+
+  **Wrap plaintext material here instead**, in the last step, sends the unprotected key through your browser to the server. Use it only if this browser already had the key.
 - **Use a key**: open it from the list and go to **Operations** to sign, verify, encrypt, decrypt, wrap, derive, transfer or attest. An operation that the key or your role does not allow is disabled and says why. **Transfer** and **Attestation** do not check your role or the key type: they show the server's error after you try. When the current version of the key is retired, every operation is disabled. When it is disabled, only **Verify** can work. **Versions** shows the state of each version; the console cannot change it.
+- **Sign and verify**: the message is text. To verify, choose the hash that was used to sign.
+- **Encrypt**: with a symmetric key, keep every value of the result, and the additional authenticated data if you entered any. **Decrypt** needs them all. The console cannot decrypt what an RSA key encrypted.
 - **Decrypt data that is not text**: choose **Show base64** before you choose **Copy**. The page first shows the result as text, and **Copy** then copies altered bytes when the data is not text.
 - **Export raw key material**: this shows the key as plain text on the page. Under **Operations**, **Attestation**, choose **Export material**. This works only for an exportable symmetric key on a backend that allows it, and the section is missing without `keys:export`. To move a key, prefer the wrapped export under **Transfer**.
 - **Rotate a key**: the console does not ask you to confirm. Open the key, go to **Policy** and choose **Rotate**. The key is rotated at once. Earlier versions still decrypt and verify. If the key has a certificate, issue a new one: the old one still certifies the earlier version.
 - **Delete a key**: the console does not ask you to confirm, so check the key ID and the backend first. Open the key, go to **Lifecycle** and choose **Delete**. The key is deleted at once.
 - **FROST** lists the threshold key shares that the server stores. The server must have its FROST backend enabled. You can copy a group public key, check a finished signature with **Verify**, and add one participant's share. Adding a share replaces a stored key with the same ID. Choose **Import** and paste the complete key package as JSON. **Delete** acts at once, without confirmation.
 - **FROST: what does not work yet.** **Generate** fails: the server refuses the algorithm names that the page sends, and with dealer mode off it also needs a participant number that the page does not ask for. The console cannot sign with a FROST key, export its package, show a detail page for it, generate one without a dealer, or replace or refresh its shares.
-- **Image signing keys** sets which key signs a repository. In **Bind**, type the key ID: the console cannot list the keys there today. **Resolve** shows the key for a repository name. To unbind a key, type the repository name.
+- **Image signing keys** sets which key signs the images of a repository. A repository without a binding uses the tenant's release key. **+ Bind** and **Unbind** need `attestation_signing_keys:bind`. In **+ Bind**, type the key ID: the console cannot list the keys there today. **Resolve** shows the key for a repository name. To unbind a key, choose **Unbind** and type the repository name.
 
 ## Certificates
 
@@ -124,6 +131,7 @@ A recovery code works once. After you use it, store the new one. Recovery does n
 | The page stays empty | The browser may block stored data for this address. Allow it, then reload the page |
 | "This screen is planned for a later delivery phase", under the title "Not found" | The address is wrong. Choose a page from the menu |
 | Most pages are missing from the menu | Open **Settings**. If it says "Could not load your session", the console is already trying again. If it does not recover, sign out and sign in again, or ask your administrator |
+| "Key … was not found." | The key does not exist, or it is past the first page of its backend. Use `xkmsctl` for it |
 | **Keys** shows only an error | The page needs `backends:list`, and it shows no key when the list of one backend fails. Read the error, then ask your administrator |
 | A certificate is missing from the list | The console leaves out a backend whose list fails, without a message. Compare with `xkmsctl`, or ask your administrator |
 | A page is missing | Your role or the server does not have it. See **Settings** |
