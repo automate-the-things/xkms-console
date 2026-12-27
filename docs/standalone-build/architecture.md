@@ -36,7 +36,6 @@ The console was imported from go-xkms, where it built against sibling directorie
 
 - The Node archives and the base image are pinned by SHA-256. CI refuses an xkmsd version without a pinned SHA-256. The lock files hold the npm package hashes.
 - The Ubuntu packages in the image are not pinned. Two builds with the same hash can hold different versions of them.
-- The image build runs the `playwright` npm package as root to install the browser libraries. The package is pinned by version, not by hash.
 - trivy is pinned by version. Its archive is checked against the checksum file of the same release, so that check does not protect against a compromised release.
 - `APT_PROXY` and `NPM_REGISTRY` reach the image build only as BuildKit secrets, never as arguments or layers.
 - A tag whose commit is not on `main` cannot release.

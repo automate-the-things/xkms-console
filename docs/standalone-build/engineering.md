@@ -159,8 +159,6 @@ The check does not look at a dependency given as a git or web address or as a ba
 
 The image is scanned before it is published, and a critical or high finding that has a fix stops it. `scripts/npm-tar-exception.json` excepts the findings in the `tar` package that npm bundles. `scripts/trivy-npm-tar-exception.py` fails the scan once an npm release requires a fixed `tar`, and when it has findings to except but cannot read the npm registry. `scripts/ci-image-history.sh` then refuses an image whose history or configuration holds a private address, an internal address of the runner or a credential. It names the history entry or the configuration, never the value.
 
-`ci.yml` does not scan for vulnerabilities. When it builds the image itself, it runs only `scripts/ci-image-history.sh` before it passes the image to the other jobs as a workflow artifact. A finding in a changed image therefore first shows on `main`, in `toolchain-image.yml`.
-
 ## Invariants
 
 - `lint`, `typecheck`, `unit` and `build` run without network access in CI.
