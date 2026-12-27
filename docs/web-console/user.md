@@ -20,14 +20,29 @@ What you see depends on your role and on the features of the server. Most pages 
 
 A button is missing when the server or your browser does not support that method. **Create an account** needs passkeys.
 
-If you reload the page, the console can ask you to sign in again. To end your session, sign out: do not rely on a reload to end it.
+If you reload the page, the console can ask you to sign in again. To end your session, sign out: do not rely on a reload to end it. **Sign out** is in the top bar.
 
 ## Find your way
 
+The menu has groups. Choose a group to open it, then choose a page:
+
+| Group | Pages |
+|---|---|
+| **Overview** | Dashboard |
+| **Keys** | Keys, FROST, Image signing keys |
+| **Certificates** | Certificates, Certificate Authority |
+| **Devices** | TPM Policies |
+| **Secrets** | Passwords, Platform Secrets, OIDC Credentials |
+| **SSH** | SSH |
+| **Access** | Users, Tenants |
+| **System** | Backends, PIN, PIV, Settings |
+
+A backend is a key store of the server. Each key and each certificate is on one backend.
+
 - **Search**, or Ctrl K (Cmd K on a Mac), finds pages, keys, certificates, TPM policies and users. A result opens the page that lists the item, not the item itself. Only the first page of keys and certificates of each backend is searched, and only if your role has `backends:list`. A list that fails to load is left out without a message. The results follow your typing after a short delay: press Enter only when they match what you typed.
-- The lock in the top bar shows whether the tenant's storage is sealed, unsealed or unknown.
+- The symbol next to the tenant in the top bar shows the state of the tenant's storage. Its tooltip says **Barrier sealed**, **Barrier unsealed** or **Barrier state unknown**.
 - **Dashboard** opens first. It shows whether the service is healthy, its version, and how many keys, certificates and backends you can list.
-- The tenant list appears when you can see more than one tenant. It changes the lock only, not the data on the pages.
+- The tenant list appears when you can see more than one tenant. It changes that symbol only, not the data on the pages.
 - **Toggle theme** changes between dark and light. At first the console follows your system.
 
 ## Keys
@@ -95,10 +110,15 @@ A recovery code works once. After you use it, store the new one. Recovery does n
 | "Can't reach the server. Check your network connection, then try again." | Check your network and the address |
 | "Sign-in failed. Check your details and try again." | Check the email address, and that you use the passkey made for this server. The message is the same whether or not the account exists |
 | "Your certificate isn't recognised." | Ask your administrator to enroll the certificate |
+| "No passkey is available on this device" | Use a browser that supports passkeys, or the device or security key that holds your passkey. Or choose **Sign in with certificate**, if it is there |
+| "Certificate sign-in failed" or "Account creation failed" | Try again. If it happens again, ask your administrator |
 | "Your browser did not send a certificate" | Install the certificate in the browser, then reload the page and pick it |
 | "This server doesn't accept a new account for this email address" | If you already have a passkey, sign in with it. Otherwise ask your administrator for an account |
 | "Sign-in is not turned on for this server" | Ask your administrator |
 | "This server doesn't accept new passkeys" | Ask your administrator to create your account |
+| "This browser can't create a passkey" | Open the console in a browser or on a device that supports passkeys |
+| "The server couldn't accept these details" | Check the email address and the display name, then try again |
+| "Your passkey was created but no session came back" | Choose **Sign in** and use the new passkey |
 | "The passkey prompt was closed before your passkey was created" | Choose **Create an account** again |
 | "Cannot list backends (needs backends:list)" on Certificates | The page could not list the backends. The text after the colon says why. If it is about access, ask your administrator for `backends:list` |
 | The page stays empty | The browser may block stored data for this address. Allow it, then reload the page |
