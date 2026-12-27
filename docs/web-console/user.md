@@ -1,6 +1,6 @@
 # Web console: user guide
 
-> **Status: NORMATIVE** · Scope: using the xKMS console in a browser · Last verified: 2026-12-27
+> **Status: NORMATIVE** · Scope: using the xKMS console in a browser · Last verified: 2026-12-23
 > Conflicts with this document are defects. Fix them here first.
 
 ## Before you start
