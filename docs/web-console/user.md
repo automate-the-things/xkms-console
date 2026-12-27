@@ -76,9 +76,9 @@ A recovery code works once. After you use it, store the new one. Recovery does n
 ## Users and tenants
 
 - **Users** enables, disables and deletes users. **Disable** and **Delete** act at once; the console does not ask you to confirm. **Creating a user fails today**: the server requires an email address, and the page has no field for one. Use `xkmsctl user register <username> --email <address>` instead. It creates a pending account and shows an activation link once. Send the link to the user.
-- Open a user to see the roles and passkeys, and to bind a certificate. A binding needs an end date and the thumbprint of the certificate's public key, which is not the certificate fingerprint. The page shows the command that prints it.
+- Open a user to see the roles and passkeys, and to bind a certificate. A binding needs an end date and the thumbprint of the certificate's public key, which is not the certificate fingerprint. The page shows the command that prints it. The console sends the end date as 00:00 UTC at the start of that day. The page does not list the bindings a user has, and cannot remove one.
 - **Tenants** lists tenants. Creating one fails with go-xkms v0.68.0-alpha and later: the server requires a first administrator, and the page has no field for one. Open a tenant to change its quotas and entitlements. Saving replaces all the values, and the page does not show the current ones.
-- Only a user of the system tenant can see or change a tenant's TPM mode. To see it, the role needs `tenants:read`; to change it, `tenants:set_tpm_mode`.
+- Only a user of the system tenant can see or change a tenant's TPM mode. To see it, the role needs `tenants:read`; to change it, `tenants:set_tpm_mode`. **Change mode** acts at once, without confirmation. The server refuses the change while the tenant has TPM policies or keys.
 
 ## System
 
