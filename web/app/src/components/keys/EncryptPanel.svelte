@@ -136,7 +136,7 @@
 </script>
 
 <div class="space-y-3">
-  <p class="text-xs text-base-content/60">
+  <p class="text-xs text-base-content/70">
     {#if symmetric}
       AEAD encryption on the server. The nonce and authentication tag come back
       with the ciphertext — <strong>all three</strong> are required to decrypt.
@@ -146,7 +146,7 @@
     {/if}
   </p>
 
-  <div role="tablist" class="tabs tabs-boxed tabs-sm w-fit">
+  <div role="tablist" class="tabs tabs-border tabs-sm w-fit">
     <button role="tab" class="tab" class:tab-active={inputMode === "text"} onclick={() => (inputMode = "text")}>Text</button>
     <button role="tab" class="tab" class:tab-active={inputMode === "base64"} onclick={() => (inputMode = "base64")}>Base64</button>
     <button role="tab" class="tab" class:tab-active={inputMode === "file"} onclick={() => (inputMode = "file")}>File</button>
@@ -228,7 +228,7 @@
       {#each outputs as out (out.label)}
         <div>
           <div class="flex items-center justify-between">
-            <span class="text-xs uppercase text-base-content/60">{out.label}</span>
+            <span class="text-xs uppercase text-base-content/70">{out.label}</span>
             <button class="btn btn-ghost btn-xs" onclick={() => void copy(out.value, out.label)}>Copy</button>
           </div>
           <pre class="bg-base-200 rounded p-2 text-xs overflow-x-auto break-all whitespace-pre-wrap">{out.value}</pre>

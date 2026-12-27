@@ -47,7 +47,8 @@ describe("palette tokens", () => {
     for (const block of [light, dark]) {
       expect(block).toMatch(/--color-primary:\s*var\(--xkms-verdigris\)/);
       expect(block).toMatch(/--color-success:\s*var\(--xkms-verdigris\)/);
-      expect(block).toMatch(/--color-warning:\s*var\(--xkms-ochre\)/);
+      // Ochre itself is too light for porcelain and too dark for ink.
+      expect(block).toMatch(/--color-warning:\s*var\(--xkms-ochre-text\)/);
       expect(block).toMatch(/--color-error:\s*var\(--xkms-wax\)/);
     }
   });

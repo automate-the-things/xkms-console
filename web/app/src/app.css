@@ -18,6 +18,8 @@
   --xkms-verdigris: #1F6F63;
   --xkms-ochre: #9C7A2E;
   --xkms-wax: #A23B2C;
+  /* The weakest strength of muted text that meets WCAG AA on every surface. */
+  --xkms-muted-text: 70%;
 }
 
 @theme {
@@ -34,6 +36,36 @@
   --color-verdigris-text: var(--xkms-verdigris-text);
   --color-ochre-text: var(--xkms-ochre-text);
   --color-wax-text: var(--xkms-wax-text);
+}
+
+/* daisyUI sets its rules in layers inside utilities, so these win over it;
+ * :where() lets a text colour utility on the same element win over these. */
+@layer utilities {
+  /* daisyUI mutes these to 50 or 60%. */
+  :where(.label) {
+    color: color-mix(in oklab, currentcolor var(--xkms-muted-text), transparent);
+  }
+  :where(.table > :is(thead, tfoot)) {
+    color: color-mix(in oklab, currentcolor var(--xkms-muted-text), transparent);
+  }
+  :where(.tabs > .tab:not(:hover, .tab-active, [aria-selected="true"])) {
+    color: color-mix(in oklab, currentcolor var(--xkms-muted-text), transparent);
+  }
+  :where(input, textarea):where(:enabled)::placeholder {
+    color: color-mix(in oklab, currentcolor var(--xkms-muted-text), transparent);
+    opacity: 1;
+  }
+
+  /* The text of an outline button at rest is the fill colour; wax is too dark
+   * for that on the dark theme. */
+  .btn-outline.btn-error {
+    --btn-rest-fg: var(--xkms-wax-text);
+  }
+
+  /* An alert sets its own text colour; a ghost button in it has no fill at rest. */
+  .alert .btn-ghost {
+    --btn-rest-fg: currentcolor;
+  }
 }
 
 /* IDs, fingerprints and times only. */
@@ -65,7 +97,7 @@
   --color-info-content: var(--xkms-porcelain);
   --color-success: var(--xkms-verdigris);
   --color-success-content: var(--xkms-porcelain);
-  --color-warning: var(--xkms-ochre);
+  --color-warning: var(--xkms-ochre-text);
   --color-warning-content: var(--xkms-porcelain);
   --color-error: var(--xkms-wax);
   --color-error-content: var(--xkms-porcelain);
@@ -93,8 +125,8 @@
   --color-info-content: var(--xkms-ink);
   --color-success: var(--xkms-verdigris);
   --color-success-content: var(--xkms-porcelain);
-  --color-warning: var(--xkms-ochre);
-  --color-warning-content: var(--xkms-porcelain);
+  --color-warning: var(--xkms-ochre-text);
+  --color-warning-content: var(--xkms-ink);
   --color-error: var(--xkms-wax);
   --color-error-content: var(--xkms-porcelain);
 }

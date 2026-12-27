@@ -119,7 +119,7 @@
   <section class="space-y-3">
     <div>
       <h3 class="font-medium text-sm">Wrapped export</h3>
-      <p class="text-xs text-base-content/60">
+      <p class="text-xs text-base-content/70">
         Returns this key wrapped under the destination's public wrapping key.
         Unlike raw material export on the Advanced tab, the plaintext never
         leaves the backend.
@@ -143,7 +143,7 @@
       <div class="space-y-2">
         <div>
           <div class="flex items-center justify-between mb-1">
-            <span class="text-xs uppercase text-base-content/60">Wrapped key · {xResult.algorithm}</span>
+            <span class="text-xs uppercase text-base-content/70">Wrapped key · {xResult.algorithm}</span>
             <button class="btn btn-ghost btn-xs" onclick={() => void copyText(xResult!.wrapped_key, "Wrapped key")}>Copy</button>
           </div>
           <pre class="bg-base-200 rounded p-2 text-xs overflow-x-auto break-all whitespace-pre-wrap">{xResult.wrapped_key}</pre>
@@ -151,7 +151,7 @@
         {#if xResult.import_token}
           <div>
             <div class="flex items-center justify-between mb-1">
-              <span class="text-xs uppercase text-base-content/60">Import token</span>
+              <span class="text-xs uppercase text-base-content/70">Import token</span>
               <button class="btn btn-ghost btn-xs" onclick={() => void copyText(xResult!.import_token!, "Import token")}>Copy</button>
             </div>
             <pre class="bg-base-200 rounded p-2 text-xs overflow-x-auto break-all whitespace-pre-wrap">{xResult.import_token}</pre>
@@ -164,7 +164,7 @@
   <section class="space-y-3">
     <div>
       <h3 class="font-medium text-sm">Copy to another backend</h3>
-      <p class="text-xs text-base-content/60">
+      <p class="text-xs text-base-content/70">
         Server-side migration of this key into a second backend. The source key
         is left in place.
       </p>

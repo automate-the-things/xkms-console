@@ -31,7 +31,7 @@ export function sealMark(state: SealState): SealMarkView {
     case "unsealed":
       return { label: "Barrier unsealed", textClass: "text-verdigris-text" };
     default:
-      return { label: "Barrier state unknown", textClass: "text-base-content/60" };
+      return { label: "Barrier state unknown", textClass: "text-base-content/70" };
   }
 }
 

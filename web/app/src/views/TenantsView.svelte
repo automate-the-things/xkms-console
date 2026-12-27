@@ -79,7 +79,7 @@
           </tr>
         {/each}
         {#if tenants.length === 0}
-          <tr><td colspan="4" class="text-center text-base-content/60 py-6">No tenants.</td></tr>
+          <tr><td colspan="4" class="text-center text-base-content/70 py-6">No tenants.</td></tr>
         {/if}
       </tbody>
     </table>

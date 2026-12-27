@@ -101,7 +101,7 @@
     </Alert>
   {/if}
 
-  <p class="text-xs text-base-content/60">
+  <p class="text-xs text-base-content/70">
     Derives a shared secret from this key and a peer's public key, then runs it
     through a KDF. The raw shared point is never returned — only the derived
     key.
@@ -164,7 +164,7 @@
   {#if derived}
     <div>
       <div class="flex items-center justify-between mb-1">
-        <span class="text-xs uppercase text-base-content/60">Derived key · {b64Bytes(derived)} bytes</span>
+        <span class="text-xs uppercase text-base-content/70">Derived key · {b64Bytes(derived)} bytes</span>
         <button class="btn btn-ghost btn-xs" onclick={copy}>Copy</button>
       </div>
       <pre class="bg-base-200 rounded p-2 text-xs overflow-x-auto break-all whitespace-pre-wrap">{derived}</pre>

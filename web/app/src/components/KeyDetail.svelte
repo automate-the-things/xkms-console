@@ -299,12 +299,12 @@
             <FingerprintGlyph fingerprint={keyInfo.key_id} size={24} decorative />
             <span class="font-id">{keyInfo.key_id}</span>
           </h2>
-          <p class="text-sm text-base-content/60">{keyInfo.key_type} · {keyInfo.algorithm} · {keyInfo.backend}</p>
+          <p class="text-sm text-base-content/70">{keyInfo.key_type} · {keyInfo.algorithm} · {keyInfo.backend}</p>
         </div>
         <button class="btn btn-ghost btn-sm btn-square" aria-label="Close" onclick={onClose}>✕</button>
       </div>
 
-      <div role="tablist" aria-label="Key sections" class="tabs tabs-bordered mb-4">
+      <div role="tablist" aria-label="Key sections" class="tabs tabs-border mb-4">
         {#each tabs as t (t)}
           <button
             role="tab"
@@ -325,17 +325,17 @@
         <div class="flex items-start gap-4">
           <FingerprintGlyph fingerprint={keyInfo.key_id} size={48} decorative />
           <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            {#if stateLabel}<dt class="text-base-content/60">State</dt><dd>{stateLabel}</dd>{/if}
-            <dt class="text-base-content/60">Algorithm</dt><dd>{keyInfo.algorithm}</dd>
-            <dt class="text-base-content/60">Type</dt><dd>{keyInfo.key_type}</dd>
-            <dt class="text-base-content/60">Backend</dt><dd>{keyInfo.backend}</dd>
-            {#if keyInfo.key_version !== undefined}<dt class="text-base-content/60">Version</dt><dd>{keyInfo.key_version}</dd>{/if}
-            {#if firstCreated}<dt class="text-base-content/60">Created</dt><dd>{firstCreated}</dd>{/if}
+            {#if stateLabel}<dt class="text-base-content/70">State</dt><dd>{stateLabel}</dd>{/if}
+            <dt class="text-base-content/70">Algorithm</dt><dd>{keyInfo.algorithm}</dd>
+            <dt class="text-base-content/70">Type</dt><dd>{keyInfo.key_type}</dd>
+            <dt class="text-base-content/70">Backend</dt><dd>{keyInfo.backend}</dd>
+            {#if keyInfo.key_version !== undefined}<dt class="text-base-content/70">Version</dt><dd>{keyInfo.key_version}</dd>{/if}
+            {#if firstCreated}<dt class="text-base-content/70">Created</dt><dd>{firstCreated}</dd>{/if}
           </dl>
         </div>
         {#if certId}
           <div class="mt-4">
-            <div class="text-xs uppercase text-base-content/60 mb-1">Certificate</div>
+            <div class="text-xs uppercase text-base-content/70 mb-1">Certificate</div>
             <a
               href={`#/certs/${encodeURIComponent(certId)}?backend=${encodeURIComponent(keyInfo.backend)}`}
               aria-label={`Open certificate ${certId}`}
@@ -346,9 +346,9 @@
       {:else if tab === "versions"}
         {#if versionsErr}<Alert kind="error"><span>{versionsErr}</span></Alert>{/if}
         {#if versions === null && !versionsErr}
-          <p class="text-sm text-base-content/60">Loading versions…</p>
+          <p class="text-sm text-base-content/70">Loading versions…</p>
         {:else if versions !== null && versions.length === 0}
-          <p class="text-sm text-base-content/60">This key has no recorded versions.</p>
+          <p class="text-sm text-base-content/70">This key has no recorded versions.</p>
         {:else if versions !== null}
           <table class="table table-sm">
             <thead><tr><th>Version</th><th>State</th><th>Created</th></tr></thead>
@@ -367,7 +367,7 @@
         {#if keyInfo.public_key_pem}
           <pre class="bg-base-200 rounded p-2 text-xs overflow-x-auto">{keyInfo.public_key_pem}</pre>
         {:else}
-          <p class="text-sm text-base-content/60">The backend did not return a public key for this key.</p>
+          <p class="text-sm text-base-content/70">The backend did not return a public key for this key.</p>
         {/if}
       {:else if tab === "policy"}
         <div class="space-y-4 text-sm">
@@ -388,19 +388,19 @@
           </section>
           <section aria-labelledby="kd-policy-rotation">
             <h3 id="kd-policy-rotation" class="font-medium mb-1">Rotation</h3>
-            <p class="text-base-content/60 mb-2">
+            <p class="text-base-content/70 mb-2">
               {#if keyInfo.key_version !== undefined}Current version {keyInfo.key_version}. {/if}Rotating adds a new
               version; earlier versions still decrypt and verify.
             </p>
             {#if can("keys", "rotate")}
               <button class="btn btn-sm" onclick={rotate} disabled={opBusy}>Rotate</button>
             {:else}
-              <p class="text-base-content/60">Your role does not hold the keys rotate permission.</p>
+              <p class="text-base-content/70">Your role does not hold the keys rotate permission.</p>
             {/if}
           </section>
           <section aria-labelledby="kd-policy-tpm">
             <h3 id="kd-policy-tpm" class="font-medium mb-1">TPM key policy</h3>
-            <p class="text-base-content/60">
+            <p class="text-base-content/70">
               The TPM key policy is chosen when the key is generated on a TPM backend; named policies are
               managed in <a class="link" href="#/tpm/policies">TPM Policies</a>.
             </p>
@@ -409,13 +409,13 @@
       {:else if tab === "activity"}
         {#if versionsErr}<Alert kind="error"><span>{versionsErr}</span></Alert>{/if}
         {#if versions === null && !versionsErr}
-          <p class="text-sm text-base-content/60">Loading activity…</p>
+          <p class="text-sm text-base-content/70">Loading activity…</p>
         {:else if activity.length === 0}
-          <p class="text-sm text-base-content/60">No activity is recorded for this key.</p>
+          <p class="text-sm text-base-content/70">No activity is recorded for this key.</p>
         {:else}
           <ol class="text-sm space-y-1">
             {#each activity as ev (ev.version)}
-              <li><span class="text-base-content/60 font-id">{ev.at || "Not recorded"}</span> {ev.text}</li>
+              <li><span class="text-base-content/70 font-id">{ev.at || "Not recorded"}</span> {ev.text}</li>
             {/each}
           </ol>
         {/if}
@@ -426,7 +426,7 @@
           {/if}
         </div>
       {:else if tab === "operations"}
-        <div role="tablist" aria-label="Operations" class="tabs tabs-bordered tabs-sm mb-4 flex-wrap">
+        <div role="tablist" aria-label="Operations" class="tabs tabs-border tabs-sm mb-4 flex-wrap">
           {#each allOps as o (o)}
             {@const reason = disabledReason(o)}
             {#if reason === null}
@@ -459,7 +459,7 @@
         </div>
         <div role="tabpanel" id="kd-op-panel" aria-labelledby={`kd-op-${op}`}>
       {#if op === undefined}
-        <p class="text-sm text-base-content/60">No operation can run on this key; each one above says why.</p>
+        <p class="text-sm text-base-content/70">No operation can run on this key; each one above says why.</p>
       {:else if op === "sign"}
         <div class="space-y-3">
           <label class="form-control">
@@ -476,7 +476,7 @@
           {#if signErr}<Alert kind="error"><span>{signErr}</span></Alert>{/if}
           {#if signResult}
             <div>
-              <div class="text-xs uppercase text-base-content/60 mb-1">Signature (base64)</div>
+              <div class="text-xs uppercase text-base-content/70 mb-1">Signature (base64)</div>
               <pre class="bg-base-200 rounded p-2 text-xs overflow-x-auto break-all">{signResult}</pre>
             </div>
           {/if}
@@ -521,7 +521,7 @@
 
           <div>
             <h3 class="font-medium text-sm">Attestation</h3>
-            <p class="text-xs text-base-content/60 mb-2">
+            <p class="text-xs text-base-content/70 mb-2">
               Ask the backend to prove this key was created in hardware and never
               left it. A fresh 32-byte nonce is generated per request.
             </p>
@@ -534,7 +534,7 @@
           {#if can("keys", "export")}
             <div>
               <h3 class="font-medium text-sm">Export raw key material</h3>
-              <p class="text-xs text-base-content/60 mb-2">
+              <p class="text-xs text-base-content/70 mb-2">
                 Returns the plaintext symmetric key. Only exportable keys on
                 capable backends allow this; prefer wrapped export for transfer.
               </p>

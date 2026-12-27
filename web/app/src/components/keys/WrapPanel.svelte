@@ -157,7 +157,7 @@
 </script>
 
 <div class="space-y-3">
-  <div role="tablist" class="tabs tabs-boxed tabs-sm w-fit">
+  <div role="tablist" class="tabs tabs-border tabs-sm w-fit">
     <button role="tab" class="tab" class:tab-active={direction === "wrap"} onclick={() => (direction = "wrap")}>Wrap</button>
     <button role="tab" class="tab" class:tab-active={direction === "unwrap"} onclick={() => (direction = "unwrap")}>Unwrap</button>
   </div>
@@ -165,7 +165,7 @@
   {#if err}<Alert kind="error"><span>{err}</span></Alert>{/if}
 
   {#if direction === "wrap"}
-    <p class="text-xs text-base-content/60">
+    <p class="text-xs text-base-content/70">
       Wrap another managed key under <span class="font-mono">{keyInfo.key_id}</span>.
       The material is wrapped inside the backend; the wrapped blob is the only
       thing that reaches this browser.
@@ -215,14 +215,14 @@
     {#if wResult}
       <div>
         <div class="flex items-center justify-between mb-1">
-          <span class="text-xs uppercase text-base-content/60">Wrapped key · {wResult.algorithm}</span>
+          <span class="text-xs uppercase text-base-content/70">Wrapped key · {wResult.algorithm}</span>
           <button class="btn btn-ghost btn-xs" onclick={copyWrapped}>Copy</button>
         </div>
         <pre class="bg-base-200 rounded p-2 text-xs overflow-x-auto break-all whitespace-pre-wrap">{wResult.wrapped_key}</pre>
       </div>
     {/if}
   {:else}
-    <p class="text-xs text-base-content/60">
+    <p class="text-xs text-base-content/70">
       Unwrap a blob with <span class="font-mono">{keyInfo.key_id}</span> and
       install the result as a new managed key. The plaintext material exists
       only inside the backend.
