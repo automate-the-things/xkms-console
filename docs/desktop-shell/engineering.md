@@ -97,7 +97,7 @@ The text of a `ConfigError` is `xkms-desktop: <reason>`, followed by the cause w
 
 ## Observability
 
-Text logs go to standard error: the mode and base URL chosen, `xKMS desktop started`, and any failure to connect, to run the window or to stop the engine. go-xkms adds its launch line, `loopback engine launched`, to the same log. The shell logs at `info` and above, and no setting changes that.
+Text logs go to standard error: `desktop remote mode` or `desktop standalone mode` with the base URL, `xKMS desktop started`, and the failures `failed to establish connection`, `desktop GUI exited with error` and `loopback engine shutdown error`. The first two carry the error as `error=`. go-xkms adds its launch line, `loopback engine launched`, to the same log. The shell logs at `info` and above, and no setting changes that.
 
 The engine's server has its own logger, which writes to standard output. A few lines of the engine, such as `barrier sealed; sealed-window listener up, waiting for unseal`, go to standard error instead, in another format. The `logging` section of the xkmsd configuration sets the level and format of the server's logger. Both are required: without them the configuration is invalid and the shell does not start.
 
