@@ -69,15 +69,21 @@ A backend is a key store of the server. Each key and each certificate is on one 
 
 ## Certificates
 
-- **Certificates** lists them. Open one to see its chain, download it as PEM or as a TLS bundle, or delete it. To delete it, you need `certs:revoke`, and you type its name. The key is kept.
-- **Certificate Authority** issues a certificate, signs a certificate request, revokes by serial number, and downloads the CA chain and the revocation list. A revocation cannot be undone. To revoke, type the serial number again. **Check status** says whether a serial number is revoked; it needs `certs:read`.
+- **Certificates** lists them. Open one to see its chain. **Export** downloads it as PEM or as a TLS bundle. To delete it, choose **Delete**: you need `certs:revoke`, and you type its name. The key is kept.
+- **Certificate Authority** (CA) issues a certificate, signs a certificate request, revokes by serial number, and downloads the CA chain and the revocation list. A revocation cannot be undone. To revoke, open **Revoke and CRL**, enter the serial number, pick a reason and type the serial number again. It needs `certs:revoke`. **Generate CRL** makes a new revocation list and downloads it. **Check status** says whether a serial number is revoked; it needs `certs:read`.
+- **Issue** and **Sign CSR** need `certs:issue`. Enter the common name, or paste the certificate request (CSR) as PEM. Pick the profile, **server** or **client**, and the validity in days. Then download the result.
 - **Issue** gives you the certificate only, not a private key, although the page says that the key is returned. If you hold the key, use **Sign CSR**.
 
 ## TPM policies
 
-A policy sets the conditions for using a key: PCR values, an object password, a TPM locality. Choose **Create policy**, then **Bind key** to make a key that follows it. The new key is ECDSA P-256 or RSA 2048, on the backend `tpm2`. **Verify** checks a policy. **Revoke** acts at once, without confirmation. Deleting a policy cannot be undone, and the keys and sealed objects bound to it must be unbound first. To delete it, type its name.
+A policy sets the conditions for using a key: PCR values, an object password, a TPM locality.
 
-Rotating the policy authority signs every approved policy again, and the keys keep working. The console's dialog says that you must approve the policies again, which is not correct.
+1. Choose **Create policy** and enter a name. **Simple** approves the values that the selected PCRs have now. **Advanced** combines conditions in branches: one branch that holds is enough, and all conditions of that branch must hold.
+2. Choose **Bind key** on the policy to make a key that follows it. This needs `keys:create`.
+
+The new key is ECDSA P-256 or RSA 2048, on the backend `tpm2`. **Verify** checks a policy. **Revoke** acts at once, without confirmation. So does the **On** or **Off** button under **Auto-unseal**, which switches it. Deleting a policy cannot be undone, and the keys and sealed objects bound to it must be unbound first. The number under **Bound objects** opens the list of them; the console cannot unbind them. To delete the policy, type its name.
+
+**Rotate authority** signs every approved policy again, and the keys keep working. The console's dialog says that you must approve the policies again, which is not correct.
 
 A revoked policy stays revoked until it is approved again. **Re-approve** does that for a policy without PCR values. For a policy with PCR values, run `xkmsctl tpm policy update <name> --branch <branch> --reference-values <file>` for each branch. The file is a signed CoRIM.
 
