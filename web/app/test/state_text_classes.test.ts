@@ -20,6 +20,12 @@ function uses(pattern: RegExp): string[] {
   return found;
 }
 
+/**
+ * DIMMED_TEXT matches a text colour or an opacity below 70%. A font size with a
+ * line height (text-sm/6) is no colour, and opacity-0 hides text instead of dimming it.
+ */
+const DIMMED_TEXT = /\b(?:text-(?!(?:xs|sm|base|lg|xl)\/)[a-z][\w-]*\/[1-6]?\d|opacity-(?:[1-9]|[1-6]\d))(?!\d)/;
+
 describe("state text classes", () => {
   it("scans the app sources", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(10);
@@ -34,8 +40,22 @@ describe("state text classes", () => {
   });
 
   it("keeps translucent text at 70% or more", () => {
-    expect(uses(/\b(text-[a-z][\w-]*\/|opacity-)([1-6]?\d)(?!\d)/)).toEqual([]);
+    expect(uses(DIMMED_TEXT)).toEqual([]);
   });
+
+  it.each(["text-base-content/60", "text-base-content/5", "text-ink/0", "hover:text-wax-text/69", "opacity-60", "opacity-5"])(
+    "counts %s as dimmed text",
+    (name) => {
+      expect(`class="p-2 ${name} mb-1"`).toMatch(DIMMED_TEXT);
+    },
+  );
+
+  it.each(["text-sm/6", "text-base/7", "text-2xl/8", "text-base-content/70", "text-ink/100", "opacity-0", "opacity-70", "opacity-100"])(
+    "does not count %s as dimmed text",
+    (name) => {
+      expect(`class="p-2 ${name} mb-1"`).not.toMatch(DIMMED_TEXT);
+    },
+  );
 
   it("gives every tab list the underline that marks the selected tab", () => {
     const lists = uses(/class="tabs\b/);

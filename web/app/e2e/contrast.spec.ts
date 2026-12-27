@@ -328,7 +328,8 @@ function measure(args: { root: string; min: number; placeholders: boolean }): Fa
  * each list where they look the same.
  */
 function tabMarkers(): Failure[] {
-  const visible = (c: string) => !/^(transparent|rgba\(.*,\s*0\))$/.test(c.replace(/\s+/g, ' '));
+  // A computed colour ends in its alpha: rgba(0, 0, 0, 0), oklab(0.5 0 0 / 0), color(srgb 0 0 0 / 0).
+  const visible = (c: string) => !/^(transparent|rgba\(.*,\s*0\)|.*\/\s*0\))$/.test(c);
   const side = (s: CSSStyleDeclaration, edge: 'Top' | 'Bottom' | 'Left' | 'Right') => {
     const width = s.getPropertyValue(`border-${edge.toLowerCase()}-width`);
     const style = s.getPropertyValue(`border-${edge.toLowerCase()}-style`);
@@ -370,7 +371,11 @@ function tabMarkers(): Failure[] {
   return failures;
 }
 
-/** check measures the screen at rest, then with each control hovered. */
+/**
+ * check measures the screen at rest, then with each control hovered. A control
+ * that cannot be hovered is not measured again: the test output and a
+ * "not hovered" annotation in the report name it.
+ */
 async function check(page: Page, root = 'body'): Promise<Failure[]> {
   const failures = await page.evaluate(measure, { root, min: MIN_RATIO, placeholders: true });
   const controls = page.locator(
@@ -380,9 +385,20 @@ async function check(page: Page, root = 'body'): Promise<Failure[]> {
   for (let i = 0; i < count; i++) {
     const control = controls.nth(i);
     if (!(await control.isVisible())) continue;
-    await control.hover({ timeout: 2_000 }).catch(() => undefined);
     const handle = await control.elementHandle();
     if (!handle) continue;
+    const hovered = await handle.hover({ timeout: 2_000 }).then(
+      () => true,
+      () => false,
+    );
+    if (!hovered) {
+      const name = await handle.evaluate((el) =>
+        (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 60),
+      );
+      test.info().annotations.push({ type: 'not hovered', description: name });
+      console.warn(`not hovered, so not measured as hovered: ${name}`);
+      continue;
+    }
     const found = await handle.evaluate((el, args) => {
       el.setAttribute('data-contrast-hovered', '');
       return (window as unknown as { __measure: typeof measure }).__measure({
