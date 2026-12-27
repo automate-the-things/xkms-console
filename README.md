@@ -39,7 +39,7 @@ This is what the code does. The console cannot be built from published packages 
 - **Platform secrets, OIDC credentials and SSH keys**: store and reveal secrets, keep logins and copy their tokens, generate and delete SSH keys.
 - **Users**: enable, disable and delete; view roles and passkeys; bind a certificate. Creating a user fails today.
 - **Tenants**: list; set quotas, entitlements and the TPM mode. Creating a tenant fails with go-xkms v0.68.0-alpha and later. The current quotas and entitlements are not shown, and a tenant cannot be deleted.
-- **System**: view the backends, PIV slots and settings, and manage the PIN of a backend.
+- **System**: view the backends and settings, and manage the PIN of a backend. The PIV page fails today: xkmsd does not start its PIV support.
 - **Desktop console**: the same screens in a window of their own, for a remote xkmsd or for a go-xkms engine inside the application. See its [user guide](docs/desktop-shell/user.md).
 
 ## Install
