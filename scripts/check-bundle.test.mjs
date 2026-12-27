@@ -124,6 +124,61 @@ test("a reference with an encoded separator or a backslash in its path fails", (
   accepted(t, { ...withHead('<img src="a%252Fb.png">'), "a%2Fb.png": "png" });
 });
 
+test("an HTML reference with & in its path fails", (t) => {
+  const ampersand = /has & in its path/;
+  // Each file has the name that the text gives when nothing decodes it, so
+  // only the & is wrong.
+  for (const [ref, file] of [
+    ["assets%25&#x32;Findex.js", "assets%&"],
+    ["a&amp;b.png", "a&amp;b.png"],
+    ["a&b.png", "a&b.png"],
+    ["a.png&quest;v=1", "a.png&quest;v=1"],
+    ["&#x68;ttps://host/x.js", "&"],
+    ["https&colon;//host/x.js", "https&colon;/host/x.js"],
+    ["&#x2f;x.js", "&"],
+    ["&sol;x.js", "&sol;x.js"],
+    ["data&colon;,x", "data&colon;,x"],
+  ]) {
+    refused(t, { ...withHead(`<img src="${ref}">`), [file]: "x" }, ampersand);
+  }
+});
+
+test("a & outside the path of an HTML reference, or in a style sheet, passes", (t) => {
+  accepted(t, withHead('<link rel="stylesheet" href="./assets/index.css?a=1&amp;b=2&#x23;c">'));
+  accepted(t, withHead('<link rel="stylesheet" href="./assets/index.css#a&amp;b"><a href="#a&amp;b">Skip</a>'));
+  accepted(t, withHead('<link rel="icon" href="data:image/svg+xml,&lt;svg/&gt;">'));
+  // CSS has no character references: the & is part of the name.
+  accepted(t, { ...withCSS("a{background:url(a&b.png)url('a&amp;b.png')}"), "assets/a&b.png": "x", "assets/a&amp;b.png": "x" });
+});
+
+test("a reference with a tab or a line break inside it fails", (t) => {
+  const space = /has a tab or a line break inside it/;
+  for (const c of ["\t", "\n", "\r"]) {
+    // Each file has the name as written, so only the white space is wrong.
+    for (const ref of [`a${c}b.png`, `ht${c}tps://host/x.js`, `da${c}ta:,x`, `.${c}./x.js`]) {
+      refused(t, { ...withHead(`<img src="${ref}">`), [path.posix.normalize(ref)]: "x" }, space);
+      refused(t, { ...withCSS(`a{background:url(${ref})}`), [path.posix.join("assets", ref)]: "x" }, space);
+    }
+    refused(t, withHead(`<img src="/${c}/host/x.js">`), space);
+    // It is refused in every part of a reference, and in data: and # too.
+    for (const ref of [`assets/index.css?a${c}b`, `assets/index.css#a${c}b`, `#a${c}b`, `data:,a${c}b`]) {
+      refused(t, withHead(`<img src="${ref}">`), space);
+    }
+    refused(t, withCSS(`a{background:url("data:,a\\${c}b")}`), space);
+  }
+});
+
+test("white space around a reference passes", (t) => {
+  accepted(t, withHead('<link rel="stylesheet" href=" \t\r\n./assets/index.css\r\n\t ">'));
+  accepted(t, withCSS("a{background:url(\r\n\t./font.woff2\t\r\n)url('\t./font.woff2 ')}"));
+});
+
+test("a problem is one line, also when the reference has a line break", (t) => {
+  assert.deepEqual(checkBundle(bundle(t, withHead('<img src="\n/a\tb\r.png">'))), [
+    'index.html: "\\n/a\\tb\\r.png" has a tab or a line break inside it',
+  ]);
+});
+
 test("each of two url() values side by side is checked", (t) => {
   const missing = /"\/missing\.png" begins with \//;
   refused(t, withCSS("a{background:url(data:image/png;base64,AA==)url(/missing.png)}"), missing);
