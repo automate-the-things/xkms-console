@@ -1,6 +1,6 @@
 # Desktop shell: engineering
 
-> **Status: NORMATIVE** · Scope: `web/desktop` and its make targets · Last verified: 2026-12-23
+> **Status: NORMATIVE** · Scope: `web/desktop` and its make targets · Last verified: 2026-12-27
 > Conflicts with this document are defects. Fix them here first.
 
 Design: [architecture.md](architecture.md).
@@ -37,7 +37,17 @@ For these three, an empty variable counts as unset. There are no command-line fl
 
 `XKMS_DESKTOP_MODE` decides first: with `standalone`, `XKMS_SERVER_URL` is ignored. The shell does not check the form of the base URL. It passes it to the console as given.
 
-In standalone mode go-xkms loads the file as xkmsd does: `XKMS_` variables for xkmsd settings override the file, even when they are empty, and the result must pass xkmsd's validation. The shell's engine then serves REST only, on `127.0.0.1` and a free port, whatever host, port and protocols the file sets.
+In standalone mode go-xkms loads the file as xkmsd does: `XKMS_` variables for xkmsd settings override the file, even when they are empty, and the result must pass xkmsd's validation. The shell's engine then serves its API over REST only, on `127.0.0.1` and a free port, whatever host, port and protocols the file sets.
+
+These settings of the file act differently in the shell, or stop it:
+
+| Setting | Effect in the shell |
+|---|---|
+| `tls.enabled` | Required when the file enables any protocol other than `noise`, although the engine serves on `127.0.0.1` only. The base URL is then `https`, else `http` |
+| `ca`, `tls.cert_file`, `tls.key_file` | With `tls.enabled`, the engine needs a CA or both files. xkmsd can start on a bootstrap certificate; the engine of the shell cannot. It logs `Failed to build REST server config` and the window opens without an API |
+| `metrics.enabled` | Opens a second listener, plain HTTP without sign-in, on `127.0.0.1` at `metrics.port`. It has no default for `metrics.path`: without one the process crashes at start. When the port is in use, the engine logs `Metrics server error` and runs without metrics |
+| `barrier.enabled` | With the strategy `passphrase` or `shamir`, the start waits for an unseal that the shell cannot give. See [Known gaps](architecture.md#known-gaps) |
+| `cluster.enabled` | The engine does not start: the make targets do not set the go-xkms build tag `raft` |
 
 ## Bridge
 
@@ -62,7 +72,7 @@ The file has no version field. Saving rewrites the whole list, so fields the she
 | Error | When |
 |---|---|
 | `ConfigError` | Unknown mode, no server URL in remote mode, a standalone configuration that cannot be loaded or is invalid, a bookmark store that cannot be read or written, or a window failure. `Unwrap` gives the cause |
-| `loopback.LaunchError`, from go-xkms | The standalone engine cannot be built, started or stopped. The shell returns a build or start failure as it is. It only logs a stop failure, as a warning, and the exit status does not change |
+| `loopback.LaunchError`, from go-xkms | The standalone engine cannot be built, started or stopped. The shell returns a build or start failure as it is. The REST server and the metrics listener start in the background: the engine only logs their failure, and the launch succeeds. The shell only logs a stop failure, as a warning, and the exit status does not change |
 | `GUIUnavailableError` | The binary was built without the `desktop` tag |
 
 The text of a `ConfigError` is `xkms-desktop: <reason>`, followed by the cause when there is one:
@@ -80,7 +90,7 @@ The text of a `ConfigError` is `xkms-desktop: <reason>`, followed by the cause w
 
 ## Invariants
 
-- The engine is stopped on every way out of `run`, a window failure included. `run` returns its error and only `main` calls `os.Exit`, because `os.Exit` skips deferred calls.
+- The engine is stopped on every way out of `run`, a window failure included. `run` returns its error and only `main` calls `os.Exit`, because `os.Exit` skips deferred calls. While the window is open, Wails turns Ctrl+C and SIGTERM into a normal close. Before that, while the engine starts, nothing handles these signals: the process ends at once and the engine is not stopped.
 - The log line for a connection has the mode and base URL, never the token.
 - A remote connection never carries a token.
 - The connection is resolved once, before the window opens, and does not change while the program runs.
@@ -89,7 +99,7 @@ The text of a `ConfigError` is `xkms-desktop: <reason>`, followed by the cause w
 
 Text logs go to standard error: the mode and base URL chosen, `xKMS desktop started`, and any failure to connect, to run the window or to stop the engine. go-xkms adds its launch line, `loopback engine launched`, to the same log. The shell logs at `info` and above, and no setting changes that.
 
-The engine's server has its own logger, which writes to standard output. The `logging` section of the xkmsd configuration sets its level and format. Both are required: without them the configuration is invalid and the shell does not start.
+The engine's server has its own logger, which writes to standard output. A few lines of the engine, such as `barrier sealed; sealed-window listener up, waiting for unseal`, go to standard error instead, in another format. The `logging` section of the xkmsd configuration sets the level and format of the server's logger. Both are required: without them the configuration is invalid and the shell does not start.
 
 No bridge method logs its failures. `SaveBookmark()` returns its error to the console, so `encode bookmarks` and `write bookmarks` never reach the log.
 

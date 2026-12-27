@@ -1,6 +1,6 @@
 # Standalone build: engineering
 
-> **Status: NORMATIVE** · Scope: build targets, pins, skips, the self-containment check, CI jobs · Last verified: 2026-12-23
+> **Status: NORMATIVE** · Scope: build targets, pins, skips, the self-containment check, CI jobs · Last verified: 2026-12-27
 > Conflicts with this document are defects. Fix them here first.
 
 Design: [architecture.md](architecture.md).
@@ -52,7 +52,14 @@ Run them through the script:
 IN_IMAGE_NETWORK=bridge scripts/in-toolchain-image.sh "$(make -s toolchain-image)" make deps lint typecheck
 ```
 
-The script copies the checkout into the container. Files written there do not come back: a lock file from `make lock` or an archive from `make dist` is lost unless the command also writes it to standard output, as `deps-tar` and `dist-tar` do.
+The script copies the checkout into the container. Files written there do not come back: a lock file from `make lock` or an archive from `make dist` is lost unless the command also writes it to standard output, as `deps-tar` and `dist-tar` do. To get a new lock file, write it to a file outside the checkout, then copy it into place:
+
+```bash
+IN_IMAGE_NETWORK=bridge scripts/in-toolchain-image.sh "$(make -s toolchain-image)" \
+  'make -s lock && cat test/integration/web/package-lock.json' > /tmp/package-lock.json
+```
+
+`make lint` and `make dist` call git in the container. In a linked git worktree, `.git` is a file that names a directory outside the copy, so git fails there. Use a normal clone.
 
 The script reads these variables. It checks the form of each one except `CI_STACK_PREFIX` and stops with status 2 when it is wrong. It reads `CI_GO_CACHE_DIR` only with `CI_CACHE=on`.
 
@@ -60,7 +67,7 @@ The script reads these variables. It checks the form of each one except `CI_STAC
 |---|---|---|
 | `IN_IMAGE_NETWORK` | `none` | `none` or `bridge` |
 | `IN_IMAGE_CPUS` | the CPU limit of the container the script runs in, rounded up, else the output of `nproc` | CPU limit |
-| `IN_IMAGE_MEMORY` | the memory limit of the container the script runs in, else `8g` | Memory limit, without swap |
+| `IN_IMAGE_MEMORY` | the memory limit of the container the script runs in, else `8g` | Memory limit, without swap: a number of bytes, or a number with `m` or `g` |
 | `IN_IMAGE_UID` | `10001` | User and group ID in the container; `0` is refused |
 | `IN_IMAGE_SCRATCH` | `/var/tmp` | Directory for temporary files in the container, an absolute path |
 | `CI_CACHE` | `on` | `on` keeps Go caches between runs, `off` uses none |
@@ -98,7 +105,7 @@ The web targets do not use Go, so the Go settings change nothing for them.
 | Variable | Now | Meaning |
 |---|---|---|
 | `CORE_REPO` | `automate-the-things/go-xkms` | Repository of the release |
-| `CORE_SERVER_VERSION` | `none` | Release version without its `v`; `none` skips the CI `e2e` job |
+| `CORE_SERVER_VERSION` | `none` | Release version without its `v`; `none` skips the CI `e2e` job for every unit, so also the mocked-API tests of `web/app` once its skip is removed |
 | `CORE_SERVER_ASSET` | `xkmsd-${CORE_SERVER_VERSION}-linux-amd64` | Release file name |
 | `CORE_SERVER_SHA256_X64` | empty | SHA-256 of that file |
 
@@ -124,7 +131,7 @@ node scripts/check-self-contained.mjs [repo-root]
 It exits with an error on any of these:
 
 - a `file:` or `link:` dependency or override that leaves the repository, or that names nothing tracked; a path under `.deps/` passes
-- a `replace` in a `go.mod` onto a local path with no tracked `go.mod`
+- a `replace` in a `go.mod` onto a local path with no tracked `go.mod`; a path under `.deps/` passes
 - a tracked file under `dist/`, `node_modules/`, `coverage/`, `.deps/` or the root `bin/`
 
 The `lint` script of each unit runs it. The `lint` script of `test/integration/web` also runs `scripts/check-self-contained.test.mjs`. While `web/app` is skipped, the check runs once per `make lint`, over the whole repository.

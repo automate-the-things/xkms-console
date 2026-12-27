@@ -23,7 +23,7 @@ Design and consumed API: [architecture.md](architecture.md). Paths below are und
 
 ## Routing
 
-`src/stores/router.svelte.ts` exports `parseHash`, `routerStore` and `navigateTo`. `staticRoutes` is the table of fixed routes. An unknown route shows "Not found".
+`src/stores/router.svelte.ts` exports `parseHash`, `routerStore` and `navigateTo`. `staticRoutes` is the table of fixed routes. An unknown route shows the title "Not found" above a text that says the screen is planned and available in `xkmsctl`, which is not correct. So does an unknown tab in a key or certificate address; an unknown tab of a user or tenant opens the first tab. Signed in, `/login` and `/register` lead to the dashboard.
 
 | Area | Routes |
 |---|---|
@@ -91,7 +91,7 @@ Confirmation differs by action:
 | `TypedConfirm`, which asks for the exact name | Delete a password entry, platform secret, OIDC credential or SSH key; unbind an image signing key |
 | The view's own typed check | Delete a certificate or a TPM policy; revoke a certificate |
 | A dialog with **Cancel** and **Rotate**, nothing to type | Rotate the TPM policy authority. The dialog says that approvals are lost; the server signs approved policies again |
-| None: the action runs at once | Rotate or delete a key; discard FROST dealer packages; delete a FROST key or a user; disable a user; remove a vault factor; revoke or re-approve a TPM policy or change its auto-unseal; reseal a platform secret; change a tenant's TPM mode, quotas or entitlements |
+| None: the action runs at once | Rotate or delete a key, or export its raw material; discard FROST dealer packages; delete a FROST key or a user; disable a user; remove a vault factor; revoke or re-approve a TPM policy or change its auto-unseal; reseal a platform secret; change a tenant's TPM mode, quotas or entitlements |
 
 `App.svelte` has no permission check per route. A view opened by its address shows the server's 403 as an error.
 
@@ -117,7 +117,7 @@ Confirmation differs by action:
 | Tenants, tenant detail | `tenants:list`, capability `tenants` | `tenants:set_quotas`, `set_entitlements`, `set_tpm_mode`. **+ Create** has no gate; the server refuses it when the role does not allow it. The server also requires a name, but **Create** needs only the tenant ID. From go-xkms v0.68.0-alpha on, every create fails: the server also requires a first administrator, which the page does not send |
 | Backends | `backends:list` | Details need `backends:read` |
 | PIN | `pin:read` | `pin:write` |
-| PIV | `piv:read` | None. Without `backends:list` the operator types the backend name |
+| PIV | `piv:read` | None. Without `backends:list` the operator types the backend name. Every slot list fails with 503: xkmsd does not start its PIV manager in go-xkms v0.67.0-alpha and v0.70.98-alpha. The page opens with the first backend of the list, of whatever type |
 | Settings | always | None |
 
 ### Key detail
@@ -141,11 +141,13 @@ Confirmation differs by action:
 | Transfer | not checked by the console | all |
 | Attestation | not checked by the console; raw key material export on this panel needs `keys:export` | all |
 
-The state of the current version also counts. A disabled version can still verify and nothing else. A retired version runs nothing.
+The state of the current version also counts. A disabled version can still verify and nothing else. A retired version runs nothing. While the state is not known, because the versions are loading or cannot be read, it disables no operation and the server decides.
 
 ### Tenant detail
 
 Overview, Quotas and Entitlements need the capability `tenants`, and `tenants:read` for the identity's own tenant or `tenants:read:cross` for another. The TPM tab needs `tenants:read`, the capability `tpm_policies`, and an identity of the system tenant; so does changing the mode, with `tenants:set_tpm_mode`. An identity with no tenant counts as the system tenant.
+
+The console cannot read a tenant's current quotas or entitlements. Both forms start empty and every value must be entered, because **Save** replaces them all.
 
 ### Lists across backends
 
@@ -156,7 +158,7 @@ The server lists keys and certificates per backend, so both lists also need `bac
 
 ### Search
 
-`src/lib/search.ts` finds pages, keys, certificates, TPM policies and users. It reads only the lists that the session may open. Keys and certificates also need `backends:list`, and only the first page of each backend is searched.
+`src/lib/search.ts` finds pages, keys, certificates, TPM policies and users. It reads only the lists that the session may open. Keys and certificates also need `backends:list`, and only the first page of each backend is searched. It shows at most 50 results. The results follow the typed text after 150 ms, and Enter opens the selected one of the results on screen, so a fast Enter can open an earlier match. A result opens the page that lists the item, not the item itself.
 
 ## Sign-in
 
@@ -165,7 +167,7 @@ The server lists keys and certificates per backend, so both lists also need `bac
 ## Errors
 
 - A view shows a failed read in place. Many views add **Try again**; Keys, key detail, Certificates, certificate detail, FROST, Image signing keys, Users, user detail, Tenants and tenant detail do not. Dashboard has **Check again** for the health status; for a failed count it says to reload the page.
-- A failed action shows in its dialog, in place, or as a toast. Deleting a key and enabling, disabling or deleting a user use a toast.
+- A failed action shows in its dialog, in place, or as a toast. Rotating or deleting a key, deleting a FROST key, resealing a platform secret, and enabling, disabling or deleting a user use a toast, for example.
 - An unhandled rejection becomes a toast. A toast closes after 5 seconds.
 - A failed tenant read leaves the seal mark at "unknown" and does not end the session.
 - Sign-out always clears the local session, even when the server call fails.
@@ -202,16 +204,21 @@ Status codes with their own handling:
 
 Some failures show no error:
 
-| Failed read | What the user sees |
+| What fails | What the user sees |
 |---|---|
 | A list in Search | No results from that list. For keys and certificates, none from the failing backend, or none at all if the backend list fails |
 | The chain of a certificate | "No chain is stored for this certificate." |
 | The key count of a TPM policy | "?" |
+| The server version on Dashboard | No version |
+| The certificates of the key's backend, on the Overview tab of a key | No link to the certificate |
+| One backend's certificates, when a certificate address names no backend | That backend is passed over. If no other backend has the certificate: "no backend holds it" |
 | TPM policies in the **Generate** dialog of Keys | Only the policy "platform" |
+| The theme, when the browser blocks `localStorage` | An empty page. `src/stores/theme.svelte.ts` reads the storage when it is loaded and does not catch the error, so by the code the console does not start |
+| Decrypted bytes that are not UTF-8 | Text with replacement characters. **Copy** copies that text, until the operator chooses **Show base64** |
 
 ## Tests
 
-No make target and no CI job runs the first two tiers while `web/app` is skipped. The CI job for the live tier is skipped too, because `CORE_SERVER_VERSION` is `none`. A pinned server alone does not make that tier run; [live-e2e](../live-e2e/engineering.md#state) names what else is missing.
+No make target and no CI job runs the first two tiers while `web/app` is skipped. The CI job for the live tier succeeds without running a test, because `CORE_SERVER_VERSION` is `none`. A pinned server alone does not make that tier run; [live-e2e](../live-e2e/engineering.md#state) names what else is missing.
 
 | Tier | Where | Needs |
 |---|---|---|
@@ -252,10 +259,16 @@ These tests pass with a request that the server refuses, because the mock accept
 
 ### Contrast checks
 
-Every text and fill pair reaches 4.5 in both themes, at rest and hovered. Two tiers check it.
+Every text and fill pair must reach 4.5 in both themes, at rest and hovered. Two tiers check it.
 
-- From the tokens, in the unit tier, without a browser. `theme_contrast.test.ts` computes the ratio of each text colour that `app.css` sets on the surfaces it sits on: the state text colours on the three base surfaces, each fill with its content colour at rest and hovered, outline and ghost buttons, and the muted rules for labels, table headers, unselected tabs and placeholders, which use `--xkms-muted-text` (70%). `theme_tokens.test.ts` checks the token values and the theme choice. `state_text_classes.test.ts` reads the views and components: no `text-primary` or `link-primary` on text, no translucent text below `/70`, and every `class="tabs` list has `tabs-border`. `secrets_contrast.test.ts` checks that each `text-base-content/NN` on the secrets screens reaches 4.5 on each base surface.
-- On rendered screens, in the mocked API tier. `e2e/contrast.spec.ts` opens every screen in `xkms-light` and `xkms-dark`, signed in with each list holding a row, and the sign-in and registration screens signed out. In the page, it takes every visible, enabled element with its own text, composites the background colours behind it through a canvas, which resolves oklch, `color-mix()` and alpha, and fails on a ratio below 4.5. It then hovers each link, button and tab and measures it again, with reduced motion so that no transition is caught halfway. It measures input placeholders through `::placeholder`, and the info, success and error toasts. On the screens with tab lists, it fails when the selected tab looks the same as an unselected one on everything but the text colour: borders, pseudo-element borders, background, shadow, decoration and weight. It skips text over a background image or gradient. It uses no package beyond `@playwright/test`.
+- From the tokens, in the unit tier, without a browser. `theme_contrast.test.ts` computes the ratio of each text colour that `app.css` sets on the surfaces it sits on: the state text colours on the three base surfaces, each fill with its content colour at rest and hovered, outline and ghost buttons, and the muted rules for labels, table headers, unselected tabs and placeholders, which use `--xkms-muted-text` (70%). `theme_tokens.test.ts` checks the token values and the theme choice. `state_text_classes.test.ts` reads the views and components: no `text-primary` or `link-primary` on text, no translucent text or opacity below 70%, and every `class="tabs` list has `tabs-border`. `secrets_contrast.test.ts` checks that each `text-base-content/NN` on the secrets screens reaches 4.5 on each base surface.
+- On rendered screens, in the mocked API tier. `e2e/contrast.spec.ts` opens every screen in `xkms-light` and `xkms-dark`, signed in, and the sign-in and registration screens signed out. In the page, it takes every visible, enabled element with its own text, composites the background colours behind it through a canvas, which resolves oklch, `color-mix()` and alpha, and fails on a ratio below 4.5. It then hovers each link, button and tab and measures it again, with reduced motion so that no transition is caught halfway. It measures input placeholders through `::placeholder`, and the info, success and error toasts. On certificate authority, key, user and tenant detail, it fails when the selected tab looks the same as an unselected one on everything but the text colour: borders, pseudo-element borders, background, shadow, decoration and weight. It skips text over a background image or gradient. It also does not measure:
+  - rows of FROST keys, image signing keys and PIV slots, which its mocks leave empty
+  - controls that its identity may not use, such as **Rotate authority** and **Verify** on TPM policies
+  - the hovered state of a control that cannot be hovered; the test names it in its output and in a "not hovered" annotation
+  - tabs that its addresses do not open, such as **Export** on certificate detail and **Quotas** on tenant detail
+
+  It uses no package beyond `@playwright/test`.
 
 Like the rest of `web/app`, neither tier runs in CI while the unit is skipped.
 

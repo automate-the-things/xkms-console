@@ -1,6 +1,6 @@
 # Standalone build: architecture
 
-> **Status: NORMATIVE** · Scope: how this repository builds, tests and releases without a go-xkms checkout · Last verified: 2026-12-23
+> **Status: NORMATIVE** · Scope: how this repository builds, tests and releases without a go-xkms checkout · Last verified: 2026-12-27
 > Conflicts with this document are defects. Fix them here first.
 
 ## Problem

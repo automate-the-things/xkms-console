@@ -25,26 +25,26 @@ Alpha. There is no release.
 
 ## Features
 
-This is what the code does. The console cannot be built from published packages today; see [Status](#status). What a user sees depends on their role and on the server. The [user guide](docs/web-console/user.md) has the steps. The [specification](docs/SPEC.md) says what each feature must do and which parts are open.
+This is what the code does. The console cannot be built from published packages today; see [Status](#status). What a user sees depends on their role and on the server. Some actions run at once, without a question first: rotate or delete a key, delete a FROST key, revoke a TPM policy, remove a vault factor, and disable or delete a user. The [user guide](docs/web-console/user.md) has the steps. The [specification](docs/SPEC.md) says what each feature must do and which parts are open.
 
 - **Sign-in**: passkey or enrolled certificate; create an account with a passkey when the server allows it.
-- **Navigation**: a menu with only the pages the user may open, search, a dashboard, and a dark and a light theme.
-- **Keys**: generate, import, rotate and delete; sign, verify, encrypt, decrypt, wrap, derive, attest and copy to another backend. The list shows only the first page of each backend, and opens only the first of two keys with the same ID.
+- **Navigation**: a menu that follows the role and the server's features, search, a dashboard, and a dark and a light theme. Certificate Authority, TPM Policies and Platform Secrets follow the server only, so they can be in the menu when the role cannot use them.
+- **Keys**: generate, import, rotate and delete; sign, verify, encrypt, decrypt, wrap, derive, attest, export and copy to another backend. The list shows only the first page of each backend, and opens only the first of two keys with the same ID.
 - **Image signing keys**: bind a key to a repository and find the key for a repository. The key ID must be typed.
 - **FROST threshold keys**: list, import, verify a signature and delete. Generate fails today, and the console cannot sign with these keys.
 - **Certificates**: list by expiry, download the chain or the TLS bundle, and delete.
-- **Certificate authority**: issue a certificate, sign a CSR, revoke, and download the CA certificate and the CRL. Issue does not return the private key.
+- **Certificate authority**: issue a certificate, sign a CSR, revoke, check whether a certificate is revoked, and download the CA certificate, its chain and the CRL. Issue does not return the private key.
 - **TPM policies**: create, verify, revoke and delete a policy, bind a key to it, and rotate the policy authority. After a revoke, a policy with PCR values can be approved again only outside the console.
 - **Password vault**: open it with a passphrase, a passkey, the xKey browser extension or a recovery code; add, show and delete entries. Entries cannot be edited.
 - **Platform secrets, OIDC credentials and SSH keys**: store and reveal secrets, keep logins and copy their tokens, generate and delete SSH keys.
 - **Users**: enable, disable and delete; view roles and passkeys; bind a certificate. Creating a user fails today.
 - **Tenants**: list; set quotas, entitlements and the TPM mode. Creating a tenant fails with go-xkms v0.68.0-alpha and later. The current quotas and entitlements are not shown, and a tenant cannot be deleted.
-- **System**: view the backends, PIV slots and settings, and manage the PIN of a backend.
+- **System**: view the backends and settings, and manage the PIN of a backend. The PIV page fails today: xkmsd does not start its PIV support.
 - **Desktop console**: the same screens in a window of their own, for a remote xkmsd or for a go-xkms engine inside the application. See its [user guide](docs/desktop-shell/user.md).
 
 ## Install
 
-There is no release, package or image yet, and the console cannot be built from published packages today. See [Status](#status).
+There is no release, package or image of the console yet, and it cannot be built from published packages today. See [Status](#status).
 
 | Part | What it needs |
 |---|---|
@@ -84,7 +84,7 @@ An empty variable counts as unset. Details are in [its document](docs/desktop-sh
 
 | Variable | Purpose | Default | Required | Source |
 |---|---|---|---|---|
-| `VERSION` | Version of the console archive, for `make dist`, `make dist-tar` and `make web-assets` | none, the target fails | for those targets | command line or environment |
+| `VERSION` | Version of the console archive, for `make dist`, `make dist-tar` and `make web-assets` | none, the target fails. While `web/app` is skipped, `make dist` and `make dist-tar` also fail with a version, and `make web-assets` prints nothing | for those targets | command line or environment |
 | `APT_PROXY` | Package proxy for `make docker-build-toolchain` | none | no | environment |
 | `NPM_REGISTRY` | npm registry for `make docker-build-toolchain` | `https://registry.npmjs.org/` | no | environment |
 | `IN_IMAGE_NETWORK` | Network of `scripts/in-toolchain-image.sh`: `none` or `bridge` | `none` | `bridge` for `make deps`, `make lock` and `make e2e` | environment |
