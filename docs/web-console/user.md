@@ -84,7 +84,7 @@ A recovery code works once. After you use it, store the new one. Recovery does n
 
 - **Backends** shows each key store and what it can do.
 - **PIN** changes the security officer PIN and the user PIN, and clears a lockout.
-- **PIV** lists the slots of a smart card.
+- **PIV** lists the slots of a smart card. The page opens with the first backend of the server, which can be one that is not a smart card; it then shows an error. Choose the backend of the card under **PIV backend**. If your role cannot list backends, type its name and choose **Show slots**.
 - **Settings** shows your session, your theme and the server's features. After your role changes, choose **Reload session**.
 
 ## Troubleshooting
