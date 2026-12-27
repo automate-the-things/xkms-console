@@ -66,6 +66,11 @@ test("an index.html that names no script fails", (t) => {
   const link = '<link rel="stylesheet" href="./assets/index.css">';
   refused(t, { ...GOOD, "index.html": html(link) }, /names no script/);
   refused(t, { ...GOOD, "index.html": html(`${link}<!-- ${ENTRY} --><script>let a;</script>`) }, /names no script/);
+  // A browser ignores href on a script tag, and runs nothing for an empty src.
+  const page = (head) => checkBundle(bundle(t, { ...GOOD, "index.html": html(head) }));
+  assert.deepEqual(page('<script type="module" href="./assets/index.js"></script>'), ["index.html: names no script"]);
+  assert.ok(page('<script src=" "></script>').includes("index.html: names no script"));
+  assert.ok(page("<script src></script>").includes("index.html: names no script"));
 });
 
 test("a reference that begins with / fails", (t) => {
@@ -100,6 +105,30 @@ test("a reference that leaves the bundle fails", (t) => {
   refused(t, withHead('<link rel="icon" href="../icon.svg">'), /leaves the bundle/);
   refused(t, withHead('<link rel="icon" href="./assets/%2e%2e/../icon.svg">'), /leaves the bundle/);
   refused(t, withCSS("a{background:url(../../a.png)}"), /leaves the bundle/);
+});
+
+test("a reference with an encoded separator or a backslash in its path fails", (t) => {
+  const encoded = /has an encoded separator/;
+  refused(t, withHead('<link rel="stylesheet" href="./assets%2Findex.css">'), encoded);
+  refused(t, withHead('<link rel="stylesheet" href="./assets%2findex.css?v=1#a">'), encoded);
+  refused(t, withCSS("a{background:url(..%2Fassets/font.woff2)}"), encoded);
+  // The files exist under these names, but a browser reads a literal \ as /.
+  const odd = { "assets\\a.png": "png" };
+  refused(t, { ...withHead('<img src="assets%5Ca.png">'), ...odd }, encoded);
+  refused(t, { ...withHead('<img src="assets%5ca.png">'), ...odd }, encoded);
+  refused(t, { ...withHead('<img src="assets\\a.png">'), ...odd }, /has a backslash/);
+  refused(t, { ...withHead('<img src="\\a.png">'), "\\a.png": "png" }, /has a backslash/);
+  // The query and the fragment are not part of the path, and %252F is not a
+  // separator but the name "%2F".
+  accepted(t, withHead('<link rel="stylesheet" href="./assets/index.css?a=%2F%5C\\#%2f%5c\\">'));
+  accepted(t, { ...withHead('<img src="a%252Fb.png">'), "a%2Fb.png": "png" });
+});
+
+test("each of two url() values side by side is checked", (t) => {
+  const missing = /"\/missing\.png" begins with \//;
+  refused(t, withCSS("a{background:url(data:image/png;base64,AA==)url(/missing.png)}"), missing);
+  refused(t, withCSS('a{background:url("data:image/png;base64,AA==")url(/missing.png)}'), missing);
+  refused(t, withCSS("a{background:url(font.woff2)url('/missing.png')}"), missing);
 });
 
 test("a symbolic link in the bundle fails", (t) => {
