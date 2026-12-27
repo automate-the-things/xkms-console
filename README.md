@@ -21,7 +21,7 @@ Alpha. There is no release.
 | `test/integration/web` | Linted and type-checked. The tests themselves do not run |
 | `web/desktop` | Not covered by CI. All its targets except `make desktop-lint` need the `web/app` bundle, which cannot be built from published packages today. By the code, its window may fail to reach the server; see [Known gaps](docs/desktop-shell/architecture.md#known-gaps) |
 
-**`make build` and `make test` do nothing today.** `web/app` is the only unit they cover and it is skipped, so both exit 0 without building or testing anything and print no notice. A green run says nothing about `web/app`. `make web-skips` prints the skipped units and the reason.
+**`make build` and `make test` do nothing today.** `web/app` is the only unit they cover and it is skipped, so both exit 0 without building or testing anything and print no notice. A green run says nothing about `web/app`. `make web-skips` prints the skipped units and the reason. Its text, `the core project publishes no SDK package`, is fixed and out of date; the table has the current state.
 
 ## Features
 
@@ -46,6 +46,8 @@ This is what the code does. The console cannot be built from published packages 
 
 There is no release, package or image of the console yet, and it cannot be built from published packages today. See [Status](#status).
 
+The web console has no install step of its own: xkmsd has a bundle compiled in and serves it at `/ui/`. A released xkmsd has the bundle that is committed in go-xkms, not the console in this checkout. The [user guide](docs/web-console/user.md) starts from that address.
+
 | Part | What it needs |
 |---|---|
 | Web console | A running xkmsd. To build it: both go-xkms npm packages, which are not both published |
@@ -54,9 +56,9 @@ There is no release, package or image of the console yet, and it cannot be built
 
 ## Quick start
 
-You need Docker, GNU make, git and bash. Node, npm and the browser libraries are in the toolchain image.
+You need Docker with BuildKit, GNU make, git, bash, GNU tar and `sha256sum`, on amd64 or arm64. Node, npm and the browser libraries are in the toolchain image. Both commands need network access.
 
-The console cannot be started from published packages today. Build the toolchain image and run what is active, the lint and type check of `test/integration/web`:
+The console cannot be started from published packages today. In the root of a normal clone, not a linked git worktree, build the toolchain image and run what is active, the lint and type check of `test/integration/web`:
 
 ```bash
 make docker-build-toolchain
@@ -64,7 +66,9 @@ IN_IMAGE_NETWORK=bridge scripts/in-toolchain-image.sh "$(make -s toolchain-image
   make deps lint typecheck
 ```
 
-The script runs the command in a copy of the checkout, so the files it writes do not come back to your working tree.
+The script runs the command in a copy of the checkout, so the files it writes do not come back to your working tree. `make deps` prints `skip xkms-console: the core project publishes no SDK package`. That is expected.
+
+The image name holds a hash of the files that define the image. After a change to one of them, such as `scripts/tool-pins.sh`, build the image again.
 
 ## Configuration
 
@@ -115,7 +119,7 @@ make web-skips
 
 The targets for the toolchain image are run as in [Quick start](#quick-start).
 
-The desktop console needs Go, at the version in `web/desktop/go.mod`:
+The desktop console needs Go, at the version in `web/desktop/go.mod` or later, with `gofmt` on the `PATH`. The first run downloads the Go modules:
 
 ```bash
 make desktop-lint
