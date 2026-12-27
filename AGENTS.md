@@ -47,7 +47,7 @@ While `web/app` is skipped, `make test` and `make build` do nothing, print no no
 - `scripts/tool-pins.sh` holds the Node, npm, Playwright and base image pins. Each unit's `package.json` repeats the first three, and `make deps` fails when an active unit disagrees.
 - A `package-lock.json` changes only through `make lock` in the toolchain image. `make lock` leaves a skipped unit alone.
 - The xkmsd pin for the live tests is `scripts/core-pins.sh`. It is `none`, although go-xkms releases carry `xkmsd-<version>-linux-amd64` with its `.sha256`.
-- `scripts/check-self-contained.mjs` fails on a dependency path that leaves the repository and on tracked build output. Each unit's `lint` runs it; the `lint` of `test/integration/web` also runs its tests.
+- `scripts/check-self-contained.mjs` fails on a dependency path that leaves the repository and on tracked build output. Each unit's `lint` runs it; the `lint` of `test/integration/web` also runs its tests and those of `scripts/check-bundle.mjs`, which checks a built bundle: see [docs/console-package](docs/console-package/engineering.md).
 - `web/app/src/main.ts` calls `setupAuth()`, which creates the API client, before `bootstrapDesktop()` reads the server address. By the code, the desktop console's API calls then go to the page address and not to the server that the shell names. No run has confirmed this.
 - The live tests need files that this repository does not have. See [docs/live-e2e](docs/live-e2e/engineering.md) before you change them.
 - The repository is public. No internal host, address or workstation path in code, documents or commits.
