@@ -65,9 +65,9 @@ A revoked policy stays revoked until it is approved again. **Re-approve** does t
 1. The first time, create it with a passphrase of at least 8 characters, or with a passkey.
 2. Store the recovery code. It is shown once.
 3. Later, unlock with the passphrase, the passkey or the xKey browser extension. If you lose them, choose **Use recovery code**.
-4. **Vault factors** adds a passphrase or a passkey, changes a passphrase, and removes a factor. The server keeps the recovery code and the last passphrase or passkey. PIV cards, certificate keys and TPM keys are added with xKey or `xkmsctl`. **Lock** closes the vault. **Remove** on a factor acts at once.
+4. **Vault factors** adds a passphrase or a passkey, changes a passphrase, and removes a factor. The server refuses to remove the recovery code or the last other factor, of any kind. PIV cards, certificate keys and TPM keys are added with xKey or `xkmsctl`. **Lock** closes the vault. **Remove** on a factor acts at once.
 
-A recovery code works once. After you use it, store the new one.
+A recovery code works once. After you use it, store the new one. Recovery does not remove the old factors: a lost passphrase or passkey still opens the vault until you remove it in **Vault factors**.
 
 **Add entry** stores a name, a username and a password. **Show** reveals a password. An entry cannot be edited: note what you want to keep, delete it and add it again. A deleted entry cannot be restored. To delete it, type its name.
 
