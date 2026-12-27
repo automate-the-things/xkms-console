@@ -28,12 +28,14 @@ The bundle must work under any path it is served from, so every reference must b
 It refuses a bundle with any of these:
 
 - no `index.html` at its root
-- an `index.html` in which no `<script>` has a `src`
+- an `index.html` in which no `<script>` has a `src` with a value; an `href` on a `<script>` does not count
 - a symbolic link, or another entry that is neither a regular file nor a directory
 - a reference that:
   - begins with `/`, so also `//host/...`
   - has a scheme, such as `https:`, except `data:`
   - leaves the bundle through `..`
+  - has an encoded separator in its path, `%2F` or `%5C` in any letter case: a browser asks for one path segment with that name
+  - has a backslash in its path: a browser reads it as `/`. This also refuses a CSS escape in the path of a `url(...)`, which the check does not decode
   - names a file that the bundle does not have; a directory is not a file, and an empty reference names none
 
 A reference is a `src` or `href` value in the root `index.html`, or a `url(...)` value in a `.css` file. It is resolved from the file that holds it. The query and the fragment are cut off and percent-encoding is decoded before the file is looked up. File names are compared with their case.

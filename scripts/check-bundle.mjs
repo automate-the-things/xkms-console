@@ -4,7 +4,8 @@
 //
 //   - no index.html at the root, or an index.html that names no script;
 //   - a reference in index.html or in a style sheet that is not relative,
-//     leaves the bundle or names a file that the bundle does not have;
+//     leaves the bundle, has a backslash or an encoded separator in its path,
+//     or names a file that the bundle does not have;
 //   - a symbolic link, or anything else that is neither a regular file nor a
 //     directory.
 //
@@ -38,7 +39,7 @@ export function listFiles(dir) {
   return { files: files.sort(), problems: problems.sort() };
 }
 
-// tagRefs returns { tag, ref } for each src and href attribute of text, in
+// tagRefs returns { tag, attr, ref } for each src and href attribute of text, in
 // order. Comments and the bodies of script and style elements hold no tags.
 function tagRefs(text) {
   const refs = [];
@@ -51,7 +52,8 @@ function tagRefs(text) {
     attr.lastIndex = end;
     for (let a = attr.exec(text); a; a = attr.exec(text)) {
       end = attr.lastIndex;
-      if (/^(?:src|href)$/i.test(a[1])) refs.push({ tag, ref: a[2] ?? a[3] ?? a[4] ?? "" });
+      const name = a[1].toLowerCase();
+      if (name === "src" || name === "href") refs.push({ tag, attr: name, ref: a[2] ?? a[3] ?? a[4] ?? "" });
     }
     if (tag === "script" || tag === "style") {
       const close = new RegExp(`</${tag}(?=[\\s/>])|$`, "gi");
@@ -98,9 +100,14 @@ export function checkRef(from, ref, files) {
   const problem = (why) => `${from}: "${ref}" ${why}`;
   if (value.startsWith("/")) return problem("begins with /");
   if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return problem("has a scheme");
+  const raw = value.replace(/[?#][\s\S]*$/, "");
+  // A browser reads \ as / and keeps %2F and %5C inside one path segment, so
+  // it does not ask for the file that the decoded path names.
+  if (raw.includes("\\")) return problem("has a backslash in its path");
+  if (/%(?:2f|5c)/i.test(raw)) return problem("has an encoded separator in its path");
   let target;
   try {
-    target = decodeURIComponent(value.replace(/[?#][\s\S]*$/, ""));
+    target = decodeURIComponent(raw);
   } catch {
     return problem("is not a valid reference");
   }
@@ -125,7 +132,8 @@ export function checkBundle(dir) {
 
   if (known.has(INDEX)) {
     const text = read(INDEX);
-    if (!tagRefs(text).some((r) => r.tag === "script")) problems.push(`${INDEX}: names no script`);
+    const namesScript = (r) => r.tag === "script" && r.attr === "src" && r.ref.trim() !== "";
+    if (!tagRefs(text).some(namesScript)) problems.push(`${INDEX}: names no script`);
     checkRefs(INDEX, refsOfHTML(text));
   } else {
     problems.push(`${INDEX}: is not at the root of the bundle`);
