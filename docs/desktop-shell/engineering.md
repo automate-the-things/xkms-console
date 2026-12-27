@@ -72,7 +72,7 @@ The file has no version field. Saving rewrites the whole list, so fields the she
 | Error | When |
 |---|---|
 | `ConfigError` | Unknown mode, no server URL in remote mode, a standalone configuration that cannot be loaded or is invalid, a bookmark store that cannot be read or written, or a window failure. `Unwrap` gives the cause |
-| `loopback.LaunchError`, from go-xkms | The standalone engine cannot be built, started or stopped. The shell returns a build or start failure as it is. It only logs a stop failure, as a warning, and the exit status does not change |
+| `loopback.LaunchError`, from go-xkms | The standalone engine cannot be built, started or stopped. The shell returns a build or start failure as it is. The REST server and the metrics listener start in the background: the engine only logs their failure, and the launch succeeds. The shell only logs a stop failure, as a warning, and the exit status does not change |
 | `GUIUnavailableError` | The binary was built without the `desktop` tag |
 
 The text of a `ConfigError` is `xkms-desktop: <reason>`, followed by the cause when there is one:
@@ -90,7 +90,7 @@ The text of a `ConfigError` is `xkms-desktop: <reason>`, followed by the cause w
 
 ## Invariants
 
-- The engine is stopped on every way out of `run`, a window failure included. `run` returns its error and only `main` calls `os.Exit`, because `os.Exit` skips deferred calls.
+- The engine is stopped on every way out of `run`, a window failure included. `run` returns its error and only `main` calls `os.Exit`, because `os.Exit` skips deferred calls. While the window is open, Wails turns Ctrl+C and SIGTERM into a normal close. Before that, while the engine starts, nothing handles these signals: the process ends at once and the engine is not stopped.
 - The log line for a connection has the mode and base URL, never the token.
 - A remote connection never carries a token.
 - The connection is resolved once, before the window opens, and does not change while the program runs.
@@ -99,7 +99,7 @@ The text of a `ConfigError` is `xkms-desktop: <reason>`, followed by the cause w
 
 Text logs go to standard error: the mode and base URL chosen, `xKMS desktop started`, and any failure to connect, to run the window or to stop the engine. go-xkms adds its launch line, `loopback engine launched`, to the same log. The shell logs at `info` and above, and no setting changes that.
 
-The engine's server has its own logger, which writes to standard output. The `logging` section of the xkmsd configuration sets its level and format. Both are required: without them the configuration is invalid and the shell does not start.
+The engine's server has its own logger, which writes to standard output. A few lines of the engine, such as `barrier sealed; sealed-window listener up, waiting for unseal`, go to standard error instead, in another format. The `logging` section of the xkmsd configuration sets the level and format of the server's logger. Both are required: without them the configuration is invalid and the shell does not start.
 
 No bridge method logs its failures. `SaveBookmark()` returns its error to the console, so `encode bookmarks` and `write bookmarks` never reach the log.
 
